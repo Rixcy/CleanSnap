@@ -22,7 +22,6 @@ public partial class QuickAccessOverlayWindow : Window
     private bool _isDraggingWindow;
     private bool _isSwipingToDismiss;
     private bool _isDismissing;
-    private bool _isExternalDragPending;
     private System.Windows.Point _pointerDownScreen;
     private System.Windows.Point _lastMoveScreen;
     private DateTime _lastMoveTime;
@@ -195,12 +194,21 @@ public partial class QuickAccessOverlayWindow : Window
     private void Window_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
         _autoDismissTimer?.Stop();
+        SetActionsVisible(!_isDraggingWindow && !_isDismissing);
     }
 
     private void Window_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
     {
+        SetActionsVisible(false);
         if (!_isDraggingWindow)
             _autoDismissTimer?.Start();
+    }
+
+    /// <summary>Shows the dimmed hover layer with its buttons; the dimensions badge steps aside while it is up.</summary>
+    private void SetActionsVisible(bool visible)
+    {
+        HoverLayer.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        DimensionsBadge.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void PreviewSurface_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -255,6 +263,7 @@ public partial class QuickAccessOverlayWindow : Window
         {
             _isDraggingWindow = true;
             _autoDismissTimer?.Stop();
+            SetActionsVisible(false);
         }
 
         if (_isDraggingWindow)
@@ -363,35 +372,19 @@ public partial class QuickAccessOverlayWindow : Window
         }
     }
 
-    private void DragFileButton_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        _isExternalDragPending = true;
-        _pointerDownScreen = PointToScreen(e.GetPosition(this));
-    }
-
-    private void DragFileButton_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        if (!_isExternalDragPending || e.LeftButton != MouseButtonState.Pressed)
-        {
-            _isExternalDragPending = false;
-            return;
-        }
-
-        var currentScreen = PointToScreen(e.GetPosition(this));
-        double dx = currentScreen.X - _pointerDownScreen.X;
-        double dy = currentScreen.Y - _pointerDownScreen.Y;
-        if (Math.Sqrt(dx * dx + dy * dy) > 4)
-        {
-            _isExternalDragPending = false;
-            ScreenshotStorageService.StartExternalFileDrag(DragFileButton, _capture, _settings);
-        }
-    }
-
+    // Copy closes the card like CleanShot X; Alt+click copies and keeps it open.
     private void CopyButton_Click(object sender, RoutedEventArgs e)
     {
         ScreenshotStorageService.CopyImageToClipboard(_capture.Image);
-        ShowToast("Copied to clipboard");
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
+            ShowToast("Copied to clipboard");
+        else
+            CloseAndNotify();
     }
+
+    private void SaveButton_Click(object sender, RoutedEventArgs e) => SaveAs();
+
+    private void DeleteButton_Click(object sender, RoutedEventArgs e) => DeleteFileAndDismiss();
 
     private void PinButton_Click(object sender, RoutedEventArgs e) => PinAt(null);
 
@@ -426,12 +419,7 @@ public partial class QuickAccessOverlayWindow : Window
 
     private void MenuPin_Click(object sender, RoutedEventArgs e) => PinAt(null);
 
-    private void MenuSaveAs_Click(object sender, RoutedEventArgs e)
-    {
-        string? saved = ScreenshotStorageService.SaveAsDialog(_capture, _settings, this);
-        if (!string.IsNullOrEmpty(saved))
-            ShowToast("Saved!");
-    }
+    private void MenuSaveAs_Click(object sender, RoutedEventArgs e) => SaveAs();
 
     private void MenuOpenViewer_Click(object sender, RoutedEventArgs e)
     {
@@ -445,13 +433,22 @@ public partial class QuickAccessOverlayWindow : Window
         ScreenshotStorageService.ShowInExplorer(path);
     }
 
-    private void MenuDelete_Click(object sender, RoutedEventArgs e)
+    private void MenuDelete_Click(object sender, RoutedEventArgs e) => DeleteFileAndDismiss();
+
+    private void MenuDismiss_Click(object sender, RoutedEventArgs e) => CloseAndNotify();
+
+    private void SaveAs()
+    {
+        string? saved = ScreenshotStorageService.SaveAsDialog(_capture, _settings, this);
+        if (!string.IsNullOrEmpty(saved))
+            ShowToast("Saved!");
+    }
+
+    private void DeleteFileAndDismiss()
     {
         ScreenshotStorageService.TryDeleteFile(_capture.SavedFilePath);
         CloseAndNotify();
     }
-
-    private void MenuDismiss_Click(object sender, RoutedEventArgs e) => CloseAndNotify();
 
     private void PinAt(System.Windows.Point? screenDipLocation)
     {

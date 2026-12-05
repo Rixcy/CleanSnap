@@ -16,34 +16,31 @@
         MouseLeave="Window_MouseLeave">
 
     <Window.Resources>
-        <Style x:Key="ActionPillButton" TargetType="Button">
-            <Setter Property="Background" Value="#26FFFFFF"/>
-            <Setter Property="Foreground" Value="#F1F5F9"/>
-            <Setter Property="BorderBrush" Value="#2EFFFFFF"/>
-            <Setter Property="BorderThickness" Value="1"/>
+        <!-- Text button shown over the dimmed preview on hover (Copy / Save) -->
+        <Style x:Key="HoverTextButton" TargetType="Button">
+            <Setter Property="Background" Value="#EBF8FAFC"/>
+            <Setter Property="Foreground" Value="#FF0F172A"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
-            <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="FontWeight" Value="Medium"/>
-            <Setter Property="Padding" Value="9,5"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Width" Value="96"/>
+            <Setter Property="Padding" Value="0,6"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bg"
                                 Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="7"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#42FFFFFF"/>
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="#59FFFFFF"/>
+                                <Setter TargetName="Bg" Property="Background" Value="#FFFFFFFF"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#5C38BDF8"/>
+                                <Setter TargetName="Bg" Property="Background" Value="#FFBAE6FD"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -51,14 +48,17 @@
             </Setter>
         </Style>
 
-        <Style x:Key="CloseIconButton" TargetType="Button">
-            <Setter Property="Background" Value="#B0111827"/>
+        <!-- Round icon button for the preview corners (glyphs from the Windows icon font) -->
+        <Style x:Key="HoverIconButton" TargetType="Button">
+            <Setter Property="Background" Value="#BF111827"/>
             <Setter Property="Foreground" Value="#E2E8F0"/>
             <Setter Property="BorderBrush" Value="#3DFFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Width" Value="24"/>
             <Setter Property="Height" Value="24"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="7"/>
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="11"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -72,7 +72,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#E6EF4444"/>
+                                <Setter TargetName="Bg" Property="Background" Value="#E60284C7"/>
                                 <Setter TargetName="Bg" Property="BorderBrush" Value="#80FFFFFF"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -89,7 +89,7 @@
             BorderBrush="#3DFFFFFF"
             BorderThickness="1"
             CornerRadius="12"
-            Padding="8">
+            Padding="3">
         <Border.Effect>
             <DropShadowEffect BlurRadius="18" ShadowDepth="5" Opacity="0.55" Color="Black"/>
         </Border.Effect>
@@ -121,7 +121,7 @@
                     MinHeight="96"
                     ClipToBounds="True"
                     Cursor="SizeAll"
-                    ToolTip="Swipe toward screen edge to dismiss • Drag onto screen to pin &amp; zoom • Ctrl+drag or use 'Drag' button to drop into apps • Right-click for actions"
+                    ToolTip="Swipe toward screen edge to dismiss • Drag onto screen to pin &amp; zoom • Ctrl+drag to drop into apps • Right-click for actions"
                     MouseLeftButtonDown="PreviewSurface_MouseLeftButtonDown"
                     MouseMove="PreviewSurface_MouseMove"
                     MouseLeftButtonUp="PreviewSurface_MouseLeftButtonUp">
@@ -134,7 +134,8 @@
                            VerticalAlignment="Center"/>
 
                     <!-- Top-left dimensions badge -->
-                    <Border Background="#CC0F172A"
+                    <Border x:Name="DimensionsBadge"
+                            Background="#CC0F172A"
                             BorderBrush="#33FFFFFF"
                             BorderThickness="1"
                             CornerRadius="5"
@@ -148,14 +149,47 @@
                                    FontSize="10.5"/>
                     </Border>
 
-                    <!-- Top-right dismiss button -->
-                    <Button Style="{StaticResource CloseIconButton}"
-                            Content="✕"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Top"
-                            Margin="6"
-                            ToolTip="Dismiss (keeps saved file)"
-                            Click="DismissButton_Click"/>
+                    <!-- Hover layer: dims the preview and reveals the actions (CleanShot-style) -->
+                    <Grid x:Name="HoverLayer" Visibility="Collapsed">
+                        <Border Background="#8C080B12"/>
+
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Button Style="{StaticResource HoverTextButton}"
+                                    Content="Copy"
+                                    Margin="0,0,0,7"
+                                    ToolTip="Copy image and close (Alt+click keeps this card)"
+                                    Click="CopyButton_Click"/>
+                            <Button Style="{StaticResource HoverTextButton}"
+                                    Content="Save"
+                                    ToolTip="Save as…"
+                                    Click="SaveButton_Click"/>
+                        </StackPanel>
+
+                        <Button Style="{StaticResource HoverIconButton}"
+                                Content="&#xE711;"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                ToolTip="Dismiss (keeps saved file)"
+                                Click="DismissButton_Click"/>
+                        <Button Style="{StaticResource HoverIconButton}"
+                                Content="&#xE718;"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                ToolTip="Pin floating zoomable window on screen"
+                                Click="PinButton_Click"/>
+                        <Button Style="{StaticResource HoverIconButton}"
+                                Content="&#xE838;"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Bottom"
+                                ToolTip="Show in Explorer"
+                                Click="FolderButton_Click"/>
+                        <Button Style="{StaticResource HoverIconButton}"
+                                Content="&#xE74D;"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom"
+                                ToolTip="Delete file and dismiss"
+                                Click="DeleteButton_Click"/>
+                    </Grid>
 
                     <!-- Drag-to-pin status banner while dragging inward -->
                     <Border x:Name="DragPinHint"
@@ -209,45 +243,6 @@
                     </Border>
                 </Grid>
             </Border>
-
-            <!-- Action Bar -->
-            <Grid Margin="0,8,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <Button Grid.Column="0"
-                        Style="{StaticResource ActionPillButton}"
-                        Content="Copy"
-                        Margin="0,0,5,0"
-                        ToolTip="Copy image to clipboard"
-                        Click="CopyButton_Click"/>
-
-                <Button Grid.Column="1"
-                        Style="{StaticResource ActionPillButton}"
-                        Content="Pin"
-                        Margin="0,0,5,0"
-                        ToolTip="Pin floating zoomable window on screen"
-                        Click="PinButton_Click"/>
-
-                <Button x:Name="DragFileButton"
-                        Grid.Column="2"
-                        Style="{StaticResource ActionPillButton}"
-                        Content="↗ Drag"
-                        Margin="0,0,5,0"
-                        ToolTip="Drag directly into Slack, Discord, browser, or Explorer"
-                        PreviewMouseLeftButtonDown="DragFileButton_MouseLeftButtonDown"
-                        PreviewMouseMove="DragFileButton_MouseMove"/>
-
-                <Button Grid.Column="3"
-                        Style="{StaticResource ActionPillButton}"
-                        Content="Folder"
-                        ToolTip="Show in Explorer"
-                        Click="FolderButton_Click"/>
-            </Grid>
         </StackPanel>
     </Border>
 </Window>
