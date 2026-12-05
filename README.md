@@ -30,7 +30,8 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 - **Pick any corner** — dock previews in **Bottom-Left**, **Bottom-Right**, **Top-Left**, or **Top-Right** from Settings or the system tray menu, stacking up to 4 recent captures cleanly.
 - **Swipe to dismiss** — click-and-flick toward the screen edge (or two-finger horizontal swipe on a trackpad) to whoosh a preview away while keeping the saved file.
 - **Drag to pin anywhere** — drag a preview card inward onto your desktop and drop it anywhere to turn it into an always-on-top zoomable floating window (or double-click to pin immediately).
-- **Drag straight into apps** — drag the **`↗ Drag`** button (or `Ctrl + Drag` the preview) to drop the PNG/JPEG directly into Slack, Discord, browsers, or Explorer.
+- **Hover for actions** — the card is just your screenshot until you mouse over it, then it dims and shows **Copy** (closes the card; `Alt + click` keeps it) and **Save**, plus corner icons to dismiss, pin, show in Explorer, or delete the file.
+- **Drag straight into apps** — `Ctrl + Drag` the preview to drop the PNG/JPEG directly into Slack, Discord, browsers, or Explorer.
 - **CleanShot-style right-click menu** — Copy Image, Copy File, Copy File Path, Pin to Screen, Save As, Open in Default Viewer, Show in Explorer, Delete File & Dismiss, Dismiss.
 
 ### Zoomable Pinned Floating Windows
@@ -59,7 +60,7 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 | **Region Capture** | Cancel capture | `Esc` or `Right-click` |
 | **Quick Access Card** | Pin to screen at drop location | Drag card inward onto screen (or `Double-click`) |
 | **Quick Access Card** | Dismiss preview (keeps file) | Swipe toward screen edge (or click `✕`) |
-| **Quick Access Card** | Drop file into Slack / Discord / browser | Drag **`↗ Drag`** button (or `Ctrl + Drag` card) |
+| **Quick Access Card** | Drop file into Slack / Discord / browser | `Ctrl + Drag` the card |
 | **Quick Access Card** | Full actions menu | `Right-click` |
 | **Pinned Window** | Zoom window / zoom inside frame | `Mouse wheel` / `Ctrl + Mouse wheel` |
 | **Pinned Window** | Adjust transparency (20%–100%) | `Shift + Mouse wheel` |
