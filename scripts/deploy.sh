@@ -8,8 +8,8 @@ if [[ "$branch" != "main" ]]; then
   exit 0
 fi
 
-# Fetch remote tags first so already-tagged commits and the latest version are up to date
-git fetch --tags origin
+# Fetch remote tags first (forcing updates if a release tag moved on origin)
+git fetch --tags --force origin
 
 # Skip if HEAD already has a release tag
 if [[ -n "$(git tag --points-at HEAD 'v*')" ]]; then
