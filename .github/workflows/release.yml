@@ -76,7 +76,7 @@ jobs:
           $zipPath = "dist\CleanSnap-$ver-win-x64-portable.zip"
           Compress-Archive -Path "publish\win-x64\CleanSnap.exe","LICENSE","README.md" -DestinationPath $zipPath -Force
 
-          $files = Get-ChildItem dist -File | Sort-Object Name
+          $files = Get-ChildItem dist -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' -and $_.Name -ne 'release-notes.md' } | Sort-Object Name
           $lines = foreach ($f in $files) {
             $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $($f.Name)"
@@ -91,16 +91,18 @@ jobs:
         run: |
           $tag = "${{ steps.meta.outputs.tag }}"
           $ver = "${{ steps.meta.outputs.version }}"
+
           $notes = @"
           ## CleanSnap $tag
 
           Fast, native CleanShot-style screenshots for Windows 10 & 11 (self-contained — no .NET runtime required).
 
           ### Downloads
-          - **Recommended:** ``CleanSnap-Setup-$ver.exe`` — Standard Windows installer (no administrator privileges required; optional Desktop shortcut and Start with Windows).
-          - **Portable:** ``CleanSnap-$ver-win-x64-portable.zip`` — Zero-install single-file executable.
+          - **Windows Installer (Recommended):** ``CleanSnap-Setup-$ver.exe`` — Per-user Inno Setup installer (no administrator privileges required; launches a guided Welcome Setup wizard on first run to pick your shortcut, save folder, corner, and startup preference).
+          - **Portable ZIP:** ``CleanSnap-$ver-win-x64-portable.zip`` — Zero-install single-file executable.
 
-          > **Note on Windows SmartScreen:** Because this open-source build is not yet code-signed with an EV certificate, Windows SmartScreen may show a warning on first run — click **More info** → **Run anyway**. You can verify file integrity against ``SHA256SUMS.txt`` or build directly from source.
+          ### Integrity
+          SHA-256 checksums for all downloads are included in ``SHA256SUMS.txt``.
           "@
 
           $notes | Set-Content -Path "dist\release-notes.md" -Encoding UTF8

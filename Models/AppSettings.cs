@@ -5,6 +5,7 @@ namespace CleanSnap.Models;
 
 public sealed class AppSettings
 {
+    public bool HasCompletedOnboarding { get; set; } = false;
     public string SaveFolder { get; set; } = DefaultSaveFolder;
     public bool AutoSave { get; set; } = true;
     public bool AutoCopyToClipboard { get; set; } = true;
@@ -115,6 +116,9 @@ public sealed class AppSettings
                     if (loaded.ImageFormat != "PNG" && loaded.ImageFormat != "JPEG")
                         loaded.ImageFormat = "PNG";
                     loaded.OverlayCorner = NormalizeCorner(loaded.OverlayCorner);
+                    // Preserve existing users who saved settings before HasCompletedOnboarding existed
+                    if (!json.Contains(nameof(HasCompletedOnboarding), StringComparison.Ordinal))
+                        loaded.HasCompletedOnboarding = true;
                     return loaded;
                 }
             }
