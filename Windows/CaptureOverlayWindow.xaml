@@ -1,0 +1,171 @@
+<Window x:Class="CleanSnap.Windows.CaptureOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="True"
+        Background="Black"
+        Cursor="Cross"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        KeyDown="Window_KeyDown"
+        KeyUp="Window_KeyUp">
+
+    <Grid x:Name="RootGrid"
+          Background="Transparent"
+          Focusable="True"
+          MouseLeftButtonDown="RootGrid_MouseLeftButtonDown"
+          MouseMove="RootGrid_MouseMove"
+          MouseLeftButtonUp="RootGrid_MouseLeftButtonUp"
+          MouseRightButtonDown="RootGrid_MouseRightButtonDown">
+
+        <!-- Frozen full virtual desktop screenshot -->
+        <Image x:Name="BackdropImage"
+               Stretch="Fill"
+               RenderOptions.BitmapScalingMode="NearestNeighbor"
+               IsHitTestVisible="False"/>
+
+        <!-- Dim veil with cutout for active selection -->
+        <Path x:Name="DimOverlayPath"
+              Fill="#66000000"
+              IsHitTestVisible="False"/>
+
+        <!-- Dynamic guidelines, selection frame, dimensions pill, and magnifier loupe -->
+        <Canvas x:Name="OverlayCanvas"
+                IsHitTestVisible="False"
+                ClipToBounds="True">
+
+            <!-- Full-screen hover crosshair guidelines (dark shadow + bright hairline for contrast) -->
+            <Line x:Name="CrosshairHShadow" Stroke="#99000000" StrokeThickness="2" Visibility="Collapsed"/>
+            <Line x:Name="CrosshairH" Stroke="#CCFFFFFF" StrokeThickness="1" StrokeDashArray="4 3" Visibility="Collapsed"/>
+            <Line x:Name="CrosshairVShadow" Stroke="#99000000" StrokeThickness="2" Visibility="Collapsed"/>
+            <Line x:Name="CrosshairV" Stroke="#CCFFFFFF" StrokeThickness="1" StrokeDashArray="4 3" Visibility="Collapsed"/>
+
+            <!-- Selection edge extension guidelines (CleanShot alignment guides) -->
+            <Line x:Name="GuideLeft" Stroke="#66FFFFFF" StrokeThickness="1" StrokeDashArray="3 4" Visibility="Collapsed"/>
+            <Line x:Name="GuideRight" Stroke="#66FFFFFF" StrokeThickness="1" StrokeDashArray="3 4" Visibility="Collapsed"/>
+            <Line x:Name="GuideTop" Stroke="#66FFFFFF" StrokeThickness="1" StrokeDashArray="3 4" Visibility="Collapsed"/>
+            <Line x:Name="GuideBottom" Stroke="#66FFFFFF" StrokeThickness="1" StrokeDashArray="3 4" Visibility="Collapsed"/>
+
+            <!-- Subtle rule-of-thirds inner guides -->
+            <Line x:Name="ThirdsV1" Stroke="#28FFFFFF" StrokeThickness="1" Visibility="Collapsed"/>
+            <Line x:Name="ThirdsV2" Stroke="#28FFFFFF" StrokeThickness="1" Visibility="Collapsed"/>
+            <Line x:Name="ThirdsH1" Stroke="#28FFFFFF" StrokeThickness="1" Visibility="Collapsed"/>
+            <Line x:Name="ThirdsH2" Stroke="#28FFFFFF" StrokeThickness="1" Visibility="Collapsed"/>
+
+            <!-- Selection box border -->
+            <Border x:Name="SelectionOuterBorder"
+                    BorderBrush="#B0000000"
+                    BorderThickness="2"
+                    Visibility="Collapsed"/>
+            <Border x:Name="SelectionBorder"
+                    BorderBrush="#FF38BDF8"
+                    BorderThickness="1.5"
+                    Visibility="Collapsed"/>
+
+            <!-- Corner L-handles -->
+            <Rectangle x:Name="HandleTL" Width="7" Height="7" Fill="White" Stroke="#FF0284C7" StrokeThickness="1" RadiusX="1.5" RadiusY="1.5" Visibility="Collapsed"/>
+            <Rectangle x:Name="HandleTR" Width="7" Height="7" Fill="White" Stroke="#FF0284C7" StrokeThickness="1" RadiusX="1.5" RadiusY="1.5" Visibility="Collapsed"/>
+            <Rectangle x:Name="HandleBL" Width="7" Height="7" Fill="White" Stroke="#FF0284C7" StrokeThickness="1" RadiusX="1.5" RadiusY="1.5" Visibility="Collapsed"/>
+            <Rectangle x:Name="HandleBR" Width="7" Height="7" Fill="White" Stroke="#FF0284C7" StrokeThickness="1" RadiusX="1.5" RadiusY="1.5" Visibility="Collapsed"/>
+
+            <!-- Live dimensions pill -->
+            <Border x:Name="DimensionsBadge"
+                    Background="#E6111827"
+                    BorderBrush="#40FFFFFF"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="8,4"
+                    Visibility="Collapsed">
+                <TextBlock x:Name="DimensionsText"
+                           Foreground="White"
+                           FontFamily="Segoe UI"
+                           FontSize="12"
+                           FontWeight="SemiBold"/>
+            </Border>
+
+            <!-- Magnifier Loupe Card -->
+            <Border x:Name="LoupeCard"
+                    Background="#F0111827"
+                    BorderBrush="#4DFFFFFF"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="6"
+                    Visibility="Collapsed">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.55" Color="Black"/>
+                </Border.Effect>
+                <StackPanel Width="144">
+                    <Border Width="144" Height="144"
+                            CornerRadius="6"
+                            ClipToBounds="True"
+                            BorderBrush="#33FFFFFF"
+                            BorderThickness="1"
+                            Background="#FF0F172A">
+                        <Grid>
+                            <Image x:Name="LoupeImage"
+                                   Width="144" Height="144"
+                                   Stretch="Fill"
+                                   RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                            <!-- Crosshair lines inside loupe -->
+                            <Line X1="72" Y1="0" X2="72" Y2="144" Stroke="#4538BDF8" StrokeThickness="1"/>
+                            <Line X1="0" Y1="72" X2="144" Y2="72" Stroke="#4538BDF8" StrokeThickness="1"/>
+                            <!-- Center pixel highlight box (17x17 patch => ~8.5px per pixel) -->
+                            <Rectangle Width="9" Height="9"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Stroke="#FF38BDF8"
+                                       StrokeThickness="1.5"
+                                       Fill="Transparent"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Coordinates & color info -->
+                    <Grid Margin="2,6,2,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="ColorSwatch"
+                                Width="14" Height="14"
+                                CornerRadius="3"
+                                BorderBrush="#66FFFFFF"
+                                BorderThickness="1"
+                                VerticalAlignment="Center"
+                                Margin="0,0,6,0"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock x:Name="LoupePrimaryText"
+                                       Foreground="White"
+                                       FontFamily="Consolas"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Text="#000000"/>
+                            <TextBlock x:Name="LoupeSecondaryText"
+                                       Foreground="#FF94A3B8"
+                                       FontFamily="Consolas"
+                                       FontSize="10.5"
+                                       Text="0, 0"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Top-center subtle hint banner -->
+            <Border x:Name="HintBanner"
+                    Background="#D90F172A"
+                    BorderBrush="#33FFFFFF"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="14,6">
+                <TextBlock x:Name="HintText"
+                           Foreground="#E6F1F5F9"
+                           FontFamily="Segoe UI"
+                           FontSize="12"
+                           Text="Drag to capture region  •  Hold Space to move  •  Shift for square  •  C to copy hex  •  Esc to cancel"/>
+            </Border>
+        </Canvas>
+    </Grid>
+</Window>

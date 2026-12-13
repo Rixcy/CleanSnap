@@ -1,0 +1,127 @@
+<div align="center">
+
+![CleanSnap — Fast, native CleanShot-style screenshots for Windows](docs/images/banner.jpg)
+
+<br/>
+
+[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#installation--building)
+[![.NET 8 WPF](https://img.shields.io/badge/.NET%208-WPF-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](#installation--building)
+[![License: MIT](https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge)](LICENSE)
+
+**A fast, lightweight, native Windows screenshot tool inspired by CleanShot X.**  
+Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magnifier loupe, a Quick Access overlay in any screen corner with swipe-to-dismiss, drag-to-pin zoomable floating windows, and zero external NuGet dependencies.
+
+</div>
+
+---
+
+![CleanSnap Features — Capture & Align, Quick Access, Drag to Pin & Zoom](docs/images/features.jpg)
+
+## Features
+
+### Precision Region Capture
+- **Global `Win + Shift + S` capture** *(fully customizable)* — intercepts the shortcut cleanly via a low-level Windows keyboard hook (`WH_KEYBOARD_LL`) with Start-Menu suppression, requiring no administrator privileges or registry edits.
+- **Per-Monitor DPI v2 aware** — captures all monitors at exact 1:1 physical pixels even on mixed-DPI multi-monitor setups.
+- **Crosshair & alignment guidelines** — full-screen dual-contrast aiming crosshairs, edge-extension alignment guides, subtle rule-of-thirds grid, and a live physical pixel dimension pill (`W × H`).
+- **8× pixel magnifier loupe** — crisp nearest-neighbor pixel grid centered on the cursor with live cursor coordinates and `#RRGGBB` hex readout (press `C` while aiming to copy the hex color).
+
+### Quick Access Overlay
+- **Pick any corner** — dock previews in **Bottom-Left**, **Bottom-Right**, **Top-Left**, or **Top-Right** from Settings or the system tray menu, stacking up to 4 recent captures cleanly.
+- **Swipe to dismiss** — click-and-flick toward the screen edge (or two-finger horizontal swipe on a trackpad) to whoosh a preview away while keeping the saved file.
+- **Drag to pin anywhere** — drag a preview card inward onto your desktop and drop it anywhere to turn it into an always-on-top zoomable floating window (or double-click to pin immediately).
+- **Drag straight into apps** — drag the **`↗ Drag`** button (or `Ctrl + Drag` the preview) to drop the PNG/JPEG directly into Slack, Discord, browsers, or Explorer.
+- **CleanShot-style right-click menu** — Copy Image, Copy File, Copy File Path, Pin to Screen, Save As, Open in Default Viewer, Show in Explorer, Delete File & Dismiss, Dismiss.
+
+### Zoomable Pinned Floating Windows
+- **Always on top** with a minimal hover-only toolbar so pinned references stay clean and unobstructed.
+- **Smooth zoom (20%–800%)** — scroll the mouse wheel to scale the window up to 85% of your screen, then seamlessly zoom and pan inside the viewport (switches to sharp nearest-neighbor pixel rendering above 220%).
+- **`Ctrl + Scroll`** zooms inside the current window frame without resizing it.
+- **`Shift + Scroll`** adjusts window opacity (`20%`–`100%`) for overlaying designs or specs.
+- **Double-click** toggles `100%` / `200%`; **`Esc`** or **Middle-click** closes the pin.
+
+### Auto-Save & System Tray
+- Saves automatically to `%USERPROFILE%\screenshots` (`C:\Users\<You>\screenshots`) by default — customizable to any folder in Settings, with configurable PNG/JPEG format and filename prefix.
+- Optional auto-copy to clipboard (writes both DIB and lossless PNG streams so pasted screenshots stay crisp everywhere).
+- Single-instance system tray app with **Recent Captures** history and a **Start with Windows** toggle.
+
+---
+
+## Shortcuts & Gestures
+
+| Context | Action | Shortcut / Gesture |
+|---|---|---|
+| **Global** | Start region capture | `Win + Shift + S` *(customizable)* or left-click tray icon |
+| **Region Capture** | Reposition selection while dragging | Hold `Space` |
+| **Region Capture** | Lock 1:1 square aspect ratio | Hold `Shift` |
+| **Region Capture** | Precision cursor nudge (1px / 10px) | `Arrow keys` / `Shift + Arrow keys` |
+| **Region Capture** | Copy `#RRGGBB` hex color under cursor | `C` |
+| **Region Capture** | Cancel capture | `Esc` or `Right-click` |
+| **Quick Access Card** | Pin to screen at drop location | Drag card inward onto screen (or `Double-click`) |
+| **Quick Access Card** | Dismiss preview (keeps file) | Swipe toward screen edge (or click `✕`) |
+| **Quick Access Card** | Drop file into Slack / Discord / browser | Drag **`↗ Drag`** button (or `Ctrl + Drag` card) |
+| **Quick Access Card** | Full actions menu | `Right-click` |
+| **Pinned Window** | Zoom window / zoom inside frame | `Mouse wheel` / `Ctrl + Mouse wheel` |
+| **Pinned Window** | Adjust transparency (20%–100%) | `Shift + Mouse wheel` |
+| **Pinned Window** | Reset to 100% / Toggle 200% | `0` / `Double-click` |
+| **Pinned Window** | Close pin | `Esc` or `Middle-click` |
+
+---
+
+## Installation & Building
+
+### Requirements
+- Windows 10 or Windows 11 (x64)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) *(for building from source)* or .NET 8 Desktop Runtime *(for running)*
+
+### Build from source
+```powershell
+git clone https://github.com/Rixcy/CleanSnap.git
+cd CleanSnap
+dotnet build -c Release
+```
+
+Run the compiled app:
+```powershell
+.\bin\Release\net8.0-windows\CleanSnap.exe
+```
+
+### Publish a single-file executable
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o .\publish
+```
+
+> **Note on Windows 11's built-in `Win + Shift + S`:** While CleanSnap is running, its low-level hook intercepts `Win + Shift + S` before Windows' built-in `ScreenClippingHost.exe` sees it. Enable **Start CleanSnap automatically when signing in to Windows** in Settings to keep it active across restarts.
+
+---
+
+## Project Structure
+
+```text
+CleanSnap/
+├── App.xaml(.cs)                     # Single-instance tray app & capture orchestration
+├── Models/
+│   ├── AppSettings.cs                # Persistent JSON preferences (%APPDATA%\CleanSnap)
+│   └── CaptureResult.cs              # Virtual desktop snapshot & cropped capture models
+├── Services/
+│   ├── GlobalHotkeyHook.cs           # WH_KEYBOARD_LL hook with Win-key mask & recorder
+│   ├── NativeMethods.cs              # Win32 P/Invoke declarations
+│   ├── OverlayManager.cs             # 4-corner Quick Access stack & pinned window manager
+│   ├── ScreenCaptureService.cs       # Per-Monitor DPI virtual desktop BitBlt capture
+│   ├── ScreenshotStorageService.cs   # Auto-save, clipboard (DIB+PNG), OLE drag-and-drop
+│   ├── StartupManager.cs             # HKCU Run key integration for Start with Windows
+│   └── TrayIconFactory.cs            # Embedded multi-resolution tray icon loader
+├── Windows/
+│   ├── CaptureOverlayWindow.xaml(.cs)# Fullscreen guidelines, selection & 8× loupe
+│   ├── QuickAccessOverlayWindow.xaml # Corner preview card, swipe-to-dismiss, drag-to-pin
+│   ├── PinnedWindow.xaml(.cs)        # Always-on-top zoom/pan/opacity floating window
+│   └── SettingsWindow.xaml(.cs)      # Dark-mode preferences, hotkey recorder & 4-corner picker
+└── Assets/
+    ├── CleanSnap.ico                 # Multi-resolution app & tray icon (16px–256px)
+    └── CleanSnap.png                 # 512×512 transparent master icon
+```
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
