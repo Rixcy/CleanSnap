@@ -1,0 +1,276 @@
+<Window x:Class="CleanSnap.Windows.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CleanSnap Settings"
+        Icon="pack://application:,,,/Assets/CleanSnap.ico"
+        Width="520"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Background="#FF0F172A"
+        Foreground="#F1F5F9"
+        FontFamily="Segoe UI"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+        <Style x:Key="SectionHeader" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#38BDF8"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,12,0,6"/>
+        </Style>
+
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="#FF0F172A"/>
+        </Style>
+
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#FF0F172A"/>
+        </Style>
+
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#E2E8F0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,4"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="DarkButton" TargetType="Button">
+            <Setter Property="Background" Value="#FF1E293B"/>
+            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="BorderBrush" Value="#FF334155"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#FF334155"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource DarkButton}">
+            <Setter Property="Background" Value="#FF0284C7"/>
+            <Setter Property="BorderBrush" Value="#FF38BDF8"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style x:Key="CornerRadio" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bg"
+                                Background="#FF1E293B"
+                                BorderBrush="#FF334155"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="10,7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#FF293548"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#FF475569"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#FF0369A1"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#FF38BDF8"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="20,16,20,20">
+        <!-- Header -->
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="CleanSnap" FontSize="20" FontWeight="Bold" Foreground="White"/>
+            <TextBlock Text="  •  Preferences" FontSize="15" Foreground="#94A3B8" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+        </StackPanel>
+
+        <!-- Hotkey Section -->
+        <TextBlock Text="CAPTURE SHORTCUT" Style="{StaticResource SectionHeader}"/>
+        <Border Background="#FF1E293B" BorderBrush="#FF334155" BorderThickness="1" CornerRadius="8" Padding="12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="HotkeyDisplayText"
+                               Text="Win + Shift + S"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="White"/>
+                    <TextBlock x:Name="HotkeyHintText"
+                               Text="Intercepts Win + Shift + S globally before Snipping Tool"
+                               FontSize="11.5"
+                               Foreground="#94A3B8"
+                               Margin="0,2,0,0"/>
+                </StackPanel>
+
+                <Button x:Name="RecordHotkeyButton"
+                        Grid.Column="1"
+                        Style="{StaticResource DarkButton}"
+                        Content="Change..."
+                        Margin="8,0,6,0"
+                        Click="RecordHotkeyButton_Click"/>
+
+                <Button Grid.Column="2"
+                        Style="{StaticResource DarkButton}"
+                        Content="Default"
+                        ToolTip="Reset to Win + Shift + S"
+                        Click="ResetHotkeyButton_Click"/>
+            </Grid>
+        </Border>
+
+        <!-- Save Folder Section -->
+        <TextBlock Text="SCREENSHOTS FOLDER" Style="{StaticResource SectionHeader}"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="SaveFolderTextBox"
+                     Background="#FF1E293B"
+                     Foreground="White"
+                     BorderBrush="#FF334155"
+                     BorderThickness="1"
+                     Padding="8,6"
+                     FontSize="12.5"
+                     VerticalContentAlignment="Center"/>
+            <Button Grid.Column="1"
+                    Style="{StaticResource DarkButton}"
+                    Content="Browse..."
+                    Margin="6,0,0,0"
+                    Click="BrowseFolder_Click"/>
+            <Button Grid.Column="2"
+                    Style="{StaticResource DarkButton}"
+                    Content="Open"
+                    Margin="6,0,0,0"
+                    Click="OpenFolder_Click"/>
+        </Grid>
+
+        <!-- Format & Prefix -->
+        <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="150"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="File name prefix" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                <TextBox x:Name="PrefixTextBox"
+                         Background="#FF1E293B"
+                         Foreground="White"
+                         BorderBrush="#FF334155"
+                         BorderThickness="1"
+                         Padding="8,5"
+                         FontSize="12.5"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Image format" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                <ComboBox x:Name="FormatComboBox"
+                          Padding="8,5"
+                          FontSize="12.5">
+                    <ComboBoxItem Content="PNG" Tag="PNG"/>
+                    <ComboBoxItem Content="JPEG" Tag="JPEG"/>
+                </ComboBox>
+            </StackPanel>
+        </Grid>
+
+        <!-- Behavior Section -->
+        <TextBlock Text="CAPTURE &amp; QUICK ACCESS" Style="{StaticResource SectionHeader}"/>
+        <CheckBox x:Name="AutoSaveCheck" Content="Automatically save captures to the folder above"/>
+        <CheckBox x:Name="AutoCopyCheck" Content="Automatically copy image to clipboard after capture"/>
+        <CheckBox x:Name="ShowOverlayCheck" Content="Keep Quick Access preview on screen (swipe toward edge to dismiss)"/>
+        <CheckBox x:Name="ShowGuidelinesCheck" Content="Show crosshair and edge alignment guidelines"/>
+        <CheckBox x:Name="ShowLoupeCheck" Content="Show 8× magnifier loupe and hex color readout"/>
+
+        <!-- Visual 4-Corner Selector -->
+        <TextBlock Text="Quick Access screen corner:" FontSize="12.5" Foreground="#CBD5E1" Margin="0,10,0,6"/>
+        <Border Background="#FF0B1120" BorderBrush="#FF334155" BorderThickness="1" CornerRadius="8" Padding="8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="8"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <RadioButton x:Name="CornerTopLeft" Grid.Row="0" Grid.Column="0" GroupName="OverlayCorner" Style="{StaticResource CornerRadio}" Content="↖  Top-Left"/>
+                <RadioButton x:Name="CornerTopRight" Grid.Row="0" Grid.Column="2" GroupName="OverlayCorner" Style="{StaticResource CornerRadio}" Content="Top-Right  ↗"/>
+                <RadioButton x:Name="CornerBottomLeft" Grid.Row="2" Grid.Column="0" GroupName="OverlayCorner" Style="{StaticResource CornerRadio}" Content="↙  Bottom-Left"/>
+                <RadioButton x:Name="CornerBottomRight" Grid.Row="2" Grid.Column="2" GroupName="OverlayCorner" Style="{StaticResource CornerRadio}" Content="Bottom-Right  ↘"/>
+            </Grid>
+        </Border>
+
+        <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Quick Access auto-dismiss:"
+                       VerticalAlignment="Center"
+                       Margin="0,0,10,0"
+                       FontSize="12.5"
+                       Foreground="#CBD5E1"/>
+            <ComboBox x:Name="AutoDismissComboBox"
+                      Grid.Column="1"
+                      Padding="8,5"
+                      FontSize="12.5">
+                <ComboBoxItem Content="Never (stay until dismissed or pinned)" Tag="0"/>
+                <ComboBoxItem Content="After 15 seconds" Tag="15"/>
+                <ComboBoxItem Content="After 30 seconds" Tag="30"/>
+                <ComboBoxItem Content="After 60 seconds" Tag="60"/>
+            </ComboBox>
+        </Grid>
+
+        <!-- System Section -->
+        <TextBlock Text="WINDOWS" Style="{StaticResource SectionHeader}"/>
+        <CheckBox x:Name="StartWithWindowsCheck" Content="Start CleanSnap automatically when signing in to Windows"/>
+
+        <!-- Footer Actions -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Style="{StaticResource DarkButton}"
+                    Content="Cancel"
+                    Width="90"
+                    Margin="0,0,8,0"
+                    Click="Cancel_Click"/>
+            <Button Style="{StaticResource PrimaryButton}"
+                    Content="Save"
+                    Width="100"
+                    Click="Save_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>
