@@ -19,6 +19,7 @@ public partial class App : System.Windows.Application
     private WinForms.ToolStripMenuItem? _captureMenuItem;
     private WinForms.ToolStripMenuItem? _recentMenuItem;
     private SettingsWindow? _settingsWindow;
+    private OnboardingWindow? _onboardingWindow;
     private bool _isCapturing;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -43,7 +44,19 @@ public partial class App : System.Windows.Application
 
         InitializeTrayIcon();
 
-        // Subtle welcome toast on startup
+        bool forceOnboarding = e.Args.Any(a => a.Equals("--onboarding", StringComparison.OrdinalIgnoreCase));
+        if (!_settings.HasCompletedOnboarding || forceOnboarding)
+        {
+            OpenOnboarding();
+        }
+        else
+        {
+            ShowReadyBalloon();
+        }
+    }
+
+    private void ShowReadyBalloon()
+    {
         _trayIcon?.ShowBalloonTip(
             2500,
             "CleanSnap Ready",
@@ -107,6 +120,10 @@ public partial class App : System.Windows.Application
         menu.Items.Add(closePinsItem);
 
         menu.Items.Add(new WinForms.ToolStripSeparator());
+
+        var onboardingItem = new WinForms.ToolStripMenuItem("Welcome Setup...");
+        onboardingItem.Click += (_, _) => Dispatcher.BeginInvoke(OpenOnboarding);
+        menu.Items.Add(onboardingItem);
 
         var settingsItem = new WinForms.ToolStripMenuItem("Settings...");
         settingsItem.Click += (_, _) => Dispatcher.BeginInvoke(OpenSettings);
@@ -233,6 +250,44 @@ public partial class App : System.Windows.Application
         _overlayManager.ShowCapture(capture, _settings, toast);
     }
 
+    private void ApplyUpdatedSettings()
+    {
+        _hotkeyHook.Configure(_settings);
+        _overlayManager.ReflowForSettings(_settings);
+        if (_captureMenuItem is not null)
+            _captureMenuItem.Text = $"Capture Region ({_settings.FormatHotkeyDisplay()})";
+        if (_trayIcon is not null)
+            _trayIcon.Text = TruncateTrayTooltip($"CleanSnap — {_settings.FormatHotkeyDisplay()}");
+    }
+
+    private void OpenOnboarding()
+    {
+        if (_onboardingWindow is not null && _onboardingWindow.IsLoaded)
+        {
+            _onboardingWindow.Activate();
+            return;
+        }
+
+        _onboardingWindow = new OnboardingWindow(_settings, _hotkeyHook);
+        _onboardingWindow.Closed += (_, _) =>
+        {
+            if (_onboardingWindow.Completed)
+            {
+                ApplyUpdatedSettings();
+                ShowReadyBalloon();
+            }
+            else if (!_settings.HasCompletedOnboarding)
+            {
+                // User closed window directly — save defaults so it doesn't nag on every reboot
+                _settings.HasCompletedOnboarding = true;
+                _settings.Save();
+            }
+            _onboardingWindow = null;
+        };
+        _onboardingWindow.Show();
+        _onboardingWindow.Activate();
+    }
+
     private void OpenSettings()
     {
         if (_settingsWindow is not null && _settingsWindow.IsLoaded)
@@ -245,14 +300,7 @@ public partial class App : System.Windows.Application
         _settingsWindow.Closed += (_, _) =>
         {
             if (_settingsWindow.SettingsSaved)
-            {
-                _hotkeyHook.Configure(_settings);
-                _overlayManager.ReflowForSettings(_settings);
-                if (_captureMenuItem is not null)
-                    _captureMenuItem.Text = $"Capture Region ({_settings.FormatHotkeyDisplay()})";
-                if (_trayIcon is not null)
-                    _trayIcon.Text = TruncateTrayTooltip($"CleanSnap — {_settings.FormatHotkeyDisplay()}");
-            }
+                ApplyUpdatedSettings();
             _settingsWindow = null;
         };
         _settingsWindow.Show();

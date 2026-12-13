@@ -73,7 +73,7 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 Grab the latest release from the [**Releases page**](https://github.com/Rixcy/CleanSnap/releases/latest) — **no .NET runtime or compilation required**:
 
 1. **Windows Installer (Recommended):** Download **`CleanSnap-Setup-x.x.x.exe`** and run it.
-   - Installs per-user (no Administrator prompt needed), creates a Start Menu / Desktop shortcut, and optionally starts CleanSnap with Windows.
+   - Installs per-user (no Administrator prompt needed), creates Start Menu / Desktop shortcuts, and launches a guided **Welcome Setup** wizard on first run so you can pick your capture shortcut, screenshots folder, Quick Access corner, and Windows startup preference.
 2. **Portable ZIP:** Download **`CleanSnap-x.x.x-win-x64-portable.zip`**, extract, and run `CleanSnap.exe` directly.
 
 > **Windows SmartScreen note:** Because CleanSnap is an unsigned open-source app, Windows Defender SmartScreen may display *"Windows protected your PC"* on first launch. Click **More info → Run anyway** (or verify checksums in `SHA256SUMS.txt` / compile from source below).
@@ -126,11 +126,23 @@ CleanSnap/
 │   ├── CaptureOverlayWindow.xaml(.cs)# Fullscreen guidelines, selection & 8× loupe
 │   ├── QuickAccessOverlayWindow.xaml # Corner preview card, swipe-to-dismiss, drag-to-pin
 │   ├── PinnedWindow.xaml(.cs)        # Always-on-top zoom/pan/opacity floating window
+│   ├── OnboardingWindow.xaml(.cs)    # 3-step first-run setup wizard (shortcut, folder, corner)
 │   └── SettingsWindow.xaml(.cs)      # Dark-mode preferences, hotkey recorder & 4-corner picker
+├── installer/
+│   ├── CleanSnap.iss                 # Inno Setup 6 per-user Windows installer script
+│   └── generate-winget-manifests.ps1 # Generates winget-pkgs manifests for releases
+├── .github/workflows/
+│   └── release.yml                   # Automated GitHub Actions release pipeline
 └── Assets/
     ├── CleanSnap.ico                 # Multi-resolution app & tray icon (16px–256px)
     └── CleanSnap.png                 # 512×512 transparent master icon
 ```
+
+---
+
+## Privacy
+
+CleanSnap runs 100% locally on your machine — no telemetry, no analytics, no accounts, and no network requests.
 
 ---
 
