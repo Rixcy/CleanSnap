@@ -6,7 +6,7 @@
 
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#download--install)
 [![.NET 8 WPF](https://img.shields.io/badge/.NET%208-WPF-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](#build-from-source)
-[![Latest Release](https://img.shields.io/github/v/release/Rixcy/CleanSnap?style=for-the-badge&color=0284C7&label=Download)](https://github.com/Rixcy/CleanSnap/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Download-Latest%20Release-0284C7?style=for-the-badge)](https://github.com/Rixcy/CleanSnap/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge)](LICENSE)
 
 **A fast, lightweight, native Windows screenshot tool inspired by CleanShot X.**  
