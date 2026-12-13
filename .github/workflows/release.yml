@@ -1,0 +1,127 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release version
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $version = $tag.TrimStart('v')
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish self-contained single-file executable (win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish CleanSnap.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:Version=${{ steps.meta.outputs.version }} `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o publish/win-x64
+
+      - name: Ensure Inno Setup is available
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          if (-not (Test-Path $iscc)) {
+            throw "ISCC.exe not found after installation"
+          }
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: Build Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          & "$env:ISCC" "/DMyAppVersion=${{ steps.meta.outputs.version }}" "installer\CleanSnap.iss"
+
+      - name: Package Portable ZIP & SHA-256 Checksums
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $zipPath = "dist\CleanSnap-$ver-win-x64-portable.zip"
+          Compress-Archive -Path "publish\win-x64\CleanSnap.exe","LICENSE","README.md" -DestinationPath $zipPath -Force
+
+          $files = Get-ChildItem dist -File | Sort-Object Name
+          $lines = foreach ($f in $files) {
+            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($f.Name)"
+          }
+          $lines | Set-Content -Path "dist\SHA256SUMS.txt" -Encoding UTF8
+          Get-ChildItem dist | Select-Object Name, @{N='MB';E={[math]::Round($_.Length/1MB,1)}}
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $notes = @"
+          ## CleanSnap $tag
+
+          Fast, native CleanShot-style screenshots for Windows 10 & 11 (self-contained — no .NET runtime required).
+
+          ### Downloads
+          - **Recommended:** ``CleanSnap-Setup-$ver.exe`` — Standard Windows installer (no administrator privileges required; optional Desktop shortcut and Start with Windows).
+          - **Portable:** ``CleanSnap-$ver-win-x64-portable.zip`` — Zero-install single-file executable.
+
+          > **Note on Windows SmartScreen:** Because this open-source build is not yet code-signed with an EV certificate, Windows SmartScreen may show a warning on first run — click **More info** → **Run anyway**. You can verify file integrity against ``SHA256SUMS.txt`` or build directly from source.
+          "@
+
+          $notes | Set-Content -Path "dist\release-notes.md" -Encoding UTF8
+
+          $ErrorActionPreference = "Continue"
+          gh release view $tag *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = "Stop"
+
+          if ($exists) {
+            gh release upload $tag `
+              "dist\CleanSnap-Setup-$ver.exe" `
+              "dist\CleanSnap-$ver-win-x64-portable.zip" `
+              "dist\SHA256SUMS.txt" `
+              --clobber
+          } else {
+            gh release create $tag `
+              "dist\CleanSnap-Setup-$ver.exe" `
+              "dist\CleanSnap-$ver-win-x64-portable.zip" `
+              "dist\SHA256SUMS.txt" `
+              --title "CleanSnap $tag" `
+              --notes-file "dist\release-notes.md"
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

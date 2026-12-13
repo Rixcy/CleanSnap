@@ -4,8 +4,9 @@
 
 <br/>
 
-[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#installation--building)
-[![.NET 8 WPF](https://img.shields.io/badge/.NET%208-WPF-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](#installation--building)
+[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#download--install)
+[![.NET 8 WPF](https://img.shields.io/badge/.NET%208-WPF-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](#build-from-source)
+[![Latest Release](https://img.shields.io/github/v/release/Rixcy/CleanSnap?style=for-the-badge&color=0284C7&label=Download)](https://github.com/Rixcy/CleanSnap/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge)](LICENSE)
 
 **A fast, lightweight, native Windows screenshot tool inspired by CleanShot X.**  
@@ -67,13 +68,24 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 
 ---
 
-## Installation & Building
+## Download & Install
+
+Grab the latest release from the [**Releases page**](https://github.com/Rixcy/CleanSnap/releases/latest) — **no .NET runtime or compilation required**:
+
+1. **Windows Installer (Recommended):** Download **`CleanSnap-Setup-x.x.x.exe`** and run it.
+   - Installs per-user (no Administrator prompt needed), creates a Start Menu / Desktop shortcut, and optionally starts CleanSnap with Windows.
+2. **Portable ZIP:** Download **`CleanSnap-x.x.x-win-x64-portable.zip`**, extract, and run `CleanSnap.exe` directly.
+
+> **Windows SmartScreen note:** Because CleanSnap is an unsigned open-source app, Windows Defender SmartScreen may display *"Windows protected your PC"* on first launch. Click **More info → Run anyway** (or verify checksums in `SHA256SUMS.txt` / compile from source below).
+
+---
+
+## Build from Source
 
 ### Requirements
 - Windows 10 or Windows 11 (x64)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) *(for building from source)* or .NET 8 Desktop Runtime *(for running)*
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
-### Build from source
 ```powershell
 git clone https://github.com/Rixcy/CleanSnap.git
 cd CleanSnap
@@ -85,9 +97,9 @@ Run the compiled app:
 .\bin\Release\net8.0-windows\CleanSnap.exe
 ```
 
-### Publish a single-file executable
+### Publish a self-contained single-file executable
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o .\publish
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o .\publish\win-x64
 ```
 
 > **Note on Windows 11's built-in `Win + Shift + S`:** While CleanSnap is running, its low-level hook intercepts `Win + Shift + S` before Windows' built-in `ScreenClippingHost.exe` sees it. Enable **Start CleanSnap automatically when signing in to Windows** in Settings to keep it active across restarts.
