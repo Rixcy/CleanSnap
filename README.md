@@ -130,8 +130,7 @@ CleanSnap/
 │   ├── OnboardingWindow.xaml(.cs)    # 3-step first-run setup wizard (shortcut, folder, corner)
 │   └── SettingsWindow.xaml(.cs)      # Dark-mode preferences, hotkey recorder & 4-corner picker
 ├── installer/
-│   ├── CleanSnap.iss                 # Inno Setup 6 per-user Windows installer script
-│   └── generate-winget-manifests.ps1 # Generates winget-pkgs manifests for releases
+│   └── CleanSnap.iss                 # Inno Setup 6 per-user Windows installer script
 ├── .github/workflows/
 │   └── release.yml                   # Automated GitHub Actions release pipeline
 └── Assets/
