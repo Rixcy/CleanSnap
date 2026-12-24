@@ -97,7 +97,7 @@ public static class ScreenCaptureService
         }
     }
 
-    public static CaptureResult CropRegion(VirtualScreenSnapshot snapshot, Int32Rect physicalRect)
+    public static CaptureResult CropRegion(VirtualScreenSnapshot snapshot, Int32Rect physicalRect, bool autoCorrectColors = false)
     {
         int x = Math.Clamp(physicalRect.X, 0, snapshot.Width - 1);
         int y = Math.Clamp(physicalRect.Y, 0, snapshot.Height - 1);
@@ -109,6 +109,8 @@ public static class ScreenCaptureService
         int stride = w * 4;
         var cropPixels = new byte[stride * h];
         cropped.CopyPixels(cropPixels, stride, 0);
+        if (autoCorrectColors)
+            ColorCorrection.Apply(cropPixels);
 
         var standalone = BitmapSource.Create(
             w, h, 96.0, 96.0, PixelFormats.Bgra32, null, cropPixels, stride);
