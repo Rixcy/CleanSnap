@@ -288,7 +288,7 @@ public partial class App : System.Windows.Application
         _onboardingWindow.Activate();
     }
 
-    private void OpenSettings()
+    internal void OpenSettings()
     {
         if (_settingsWindow is not null && _settingsWindow.IsLoaded)
         {
