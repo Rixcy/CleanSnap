@@ -9,6 +9,7 @@ public sealed class AppSettings
     public string SaveFolder { get; set; } = DefaultSaveFolder;
     public bool AutoSave { get; set; } = true;
     public bool AutoCopyToClipboard { get; set; } = true;
+    public bool AutoCorrectColors { get; set; } = false;
     public bool ShowQuickAccessOverlay { get; set; } = true;
     public string OverlayCorner { get; set; } = "BottomLeft"; // BottomLeft, BottomRight, TopLeft, TopRight
     public bool ShowMagnifierLoupe { get; set; } = true;

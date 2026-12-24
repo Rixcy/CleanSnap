@@ -50,6 +50,7 @@ public partial class SettingsWindow : Window
 
         AutoSaveCheck.IsChecked = _settings.AutoSave;
         AutoCopyCheck.IsChecked = _settings.AutoCopyToClipboard;
+        AutoCorrectColorsCheck.IsChecked = _settings.AutoCorrectColors;
         ShowOverlayCheck.IsChecked = _settings.ShowQuickAccessOverlay;
         ShowGuidelinesCheck.IsChecked = _settings.ShowGuidelines;
         ShowLoupeCheck.IsChecked = _settings.ShowMagnifierLoupe;
@@ -247,6 +248,7 @@ public partial class SettingsWindow : Window
 
         _settings.AutoSave = AutoSaveCheck.IsChecked == true;
         _settings.AutoCopyToClipboard = AutoCopyCheck.IsChecked == true;
+        _settings.AutoCorrectColors = AutoCorrectColorsCheck.IsChecked == true;
         _settings.ShowQuickAccessOverlay = ShowOverlayCheck.IsChecked == true;
         _settings.ShowGuidelines = ShowGuidelinesCheck.IsChecked == true;
         _settings.ShowMagnifierLoupe = ShowLoupeCheck.IsChecked == true;

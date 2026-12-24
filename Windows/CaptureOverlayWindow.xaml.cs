@@ -519,7 +519,7 @@ public partial class CaptureOverlayWindow : Window
             return;
         }
 
-        Result = ScreenCaptureService.CropRegion(_snapshot, physRect);
+        Result = ScreenCaptureService.CropRegion(_snapshot, physRect, _settings.AutoCorrectColors);
         DialogResult = true;
         Close();
     }

@@ -25,6 +25,7 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 - **Per-Monitor DPI v2 aware** — captures all monitors at exact 1:1 physical pixels even on mixed-DPI multi-monitor setups.
 - **Crosshair & alignment guidelines** — full-screen dual-contrast aiming crosshairs, edge-extension alignment guides, subtle rule-of-thirds grid, and a live physical pixel dimension pill (`W × H`).
 - **8× pixel magnifier loupe** — crisp nearest-neighbor pixel grid centered on the cursor with live cursor coordinates and `#RRGGBB` hex readout (press `C` while aiming to copy the hex color).
+- **Optional color correction** — turn on **Auto-correct colors and contrast in captures** under **Settings → Capture & Quick Access** to reduce color casts and faded contrast in the selected region. Saves, clipboard copies, previews, and pins use the same corrected image. The magnifier and hex picker always show the original screen colors.
 
 ### Quick Access Overlay
 - **Pick any corner** — dock previews in **Bottom-Left**, **Bottom-Right**, **Top-Left**, or **Top-Right** from Settings or the system tray menu, stacking up to 4 recent captures cleanly.
