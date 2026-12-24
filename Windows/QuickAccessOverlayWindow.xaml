@@ -105,6 +105,8 @@
                 <MenuItem Header="Open in Default Viewer" Click="MenuOpenViewer_Click"/>
                 <MenuItem Header="Show in Explorer" Click="MenuShowInExplorer_Click"/>
                 <Separator/>
+                <MenuItem Header="Settings..." Click="MenuSettings_Click"/>
+                <Separator/>
                 <MenuItem Header="Delete File &amp; Dismiss" Click="MenuDelete_Click"/>
                 <MenuItem Header="Dismiss" Click="MenuDismiss_Click"/>
             </ContextMenu>

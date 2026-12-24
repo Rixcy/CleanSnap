@@ -433,6 +433,8 @@ public partial class QuickAccessOverlayWindow : Window
         ScreenshotStorageService.ShowInExplorer(path);
     }
 
+    private void MenuSettings_Click(object sender, RoutedEventArgs e) => ((App)App.Current).OpenSettings();
+
     private void MenuDelete_Click(object sender, RoutedEventArgs e) => DeleteFileAndDismiss();
 
     private void MenuDismiss_Click(object sender, RoutedEventArgs e) => CloseAndNotify();
