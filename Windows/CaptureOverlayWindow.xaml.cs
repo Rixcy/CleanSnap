@@ -20,6 +20,7 @@ public partial class CaptureOverlayWindow : Window
     private readonly AppSettings _settings;
     private readonly WriteableBitmap _loupeBitmap;
     private readonly byte[] _loupeBuffer;
+    private readonly SolidColorBrush _swatchBrush = new();
 
     private static SolidColorBrush CreateFrozenBrush(byte a, byte r, byte g, byte b)
     {
@@ -32,9 +33,8 @@ public partial class CaptureOverlayWindow : Window
     private bool _spaceHeld;
     private System.Windows.Point _dragStartDip;
     private System.Windows.Point _currentDip;
-    private System.Windows.Point _lastSpaceDragDip;
+    private bool _framePending;
     private Rect _selectionDip;
-    private string _currentHex = "#000000";
     private DateTime _hexCopiedUntil = DateTime.MinValue;
 
     public CaptureResult? Result { get; private set; }
@@ -46,6 +46,9 @@ public partial class CaptureOverlayWindow : Window
         _settings = settings;
 
         BackdropImage.Source = _snapshot.Bitmap;
+        SelectionBrush.ImageSource = _snapshot.Bitmap;
+        DimOverlay.Background = HoverVeilBrush;
+        ColorSwatch.Background = _swatchBrush;
         _loupeBitmap = new WriteableBitmap(LoupePatchSize, LoupePatchSize, 96, 96, PixelFormats.Bgra32, null);
         _loupeBuffer = new byte[LoupePatchSize * LoupePatchSize * 4];
         LoupeImage.Source = _loupeBitmap;
@@ -89,13 +92,10 @@ public partial class CaptureOverlayWindow : Window
         // Position hint banner centered on the primary monitor's top edge
         PositionHintBanner();
 
-        // Initialize hover veil and crosshair at current cursor location
-        UpdateDimOverlay(Rect.Empty);
         if (NativeMethods.GetCursorPos(out var pt))
         {
-            var dip = PhysicalToDip(pt.X - _snapshot.VirtualLeft, pt.Y - _snapshot.VirtualTop);
-            _currentDip = dip;
-            UpdateHoverVisuals(dip);
+            _currentDip = PhysicalToDip(pt.X - _snapshot.VirtualLeft, pt.Y - _snapshot.VirtualTop);
+            RequestFrame();
         }
     }
 
@@ -136,51 +136,72 @@ public partial class CaptureOverlayWindow : Window
     {
         _dragStartDip = e.GetPosition(RootGrid);
         _currentDip = _dragStartDip;
-        _lastSpaceDragDip = _dragStartDip;
         _isDragging = true;
         _selectionDip = new Rect(_dragStartDip, _dragStartDip);
 
         RootGrid.CaptureMouse();
         HintBanner.Opacity = 0.35;
-        UpdateSelectionVisuals();
-        UpdateLoupe(_currentDip);
+        RequestFrame();
     }
 
     private void RootGrid_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        var pos = e.GetPosition(RootGrid);
-        _currentDip = pos;
+        UpdatePointer(e.GetPosition(RootGrid));
+        RequestFrame();
+    }
 
+    // Keep input current for Space, Enter and mouse-up even between rendered frames.
+    private void UpdatePointer(System.Windows.Point pos)
+    {
         if (_isDragging)
         {
             if (_spaceHeld)
             {
-                double dx = pos.X - _lastSpaceDragDip.X;
-                double dy = pos.Y - _lastSpaceDragDip.Y;
-                _dragStartDip = new System.Windows.Point(_dragStartDip.X + dx, _dragStartDip.Y + dy);
-                double newX = Math.Clamp(_selectionDip.X + dx, 0, Math.Max(0, ActualWidth - _selectionDip.Width));
-                double newY = Math.Clamp(_selectionDip.Y + dy, 0, Math.Max(0, ActualHeight - _selectionDip.Height));
-                _selectionDip = new Rect(newX, newY, _selectionDip.Width, _selectionDip.Height);
-                _lastSpaceDragDip = pos;
+                var delta = pos - _currentDip;
+                double x = Math.Clamp(_selectionDip.X + delta.X, 0, Math.Max(0, ActualWidth - _selectionDip.Width));
+                double y = Math.Clamp(_selectionDip.Y + delta.Y, 0, Math.Max(0, ActualHeight - _selectionDip.Height));
+                _selectionDip = new Rect(x, y, _selectionDip.Width, _selectionDip.Height);
             }
             else
             {
                 _selectionDip = ComputeSelectionRect(_dragStartDip, pos, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
-                _lastSpaceDragDip = pos;
             }
+        }
+        _currentDip = pos;
+    }
 
+    private void RequestFrame()
+    {
+        if (_framePending) return;
+        _framePending = true;
+        CompositionTarget.Rendering += RenderFrame;
+    }
+
+    private void RenderFrame(object? sender, EventArgs e)
+    {
+        CompositionTarget.Rendering -= RenderFrame;
+        _framePending = false;
+
+        if (_isDragging)
             UpdateSelectionVisuals();
-            UpdateLoupe(pos);
-        }
         else
-        {
-            UpdateHoverVisuals(pos);
-        }
+            UpdateHoverVisuals(_currentDip);
+
+        UpdateLoupe(_currentDip);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        CompositionTarget.Rendering -= RenderFrame;
+        base.OnClosed(e);
     }
 
     private void RootGrid_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (!_isDragging) return;
+        var end = e.GetPosition(RootGrid);
+        if (end != _currentDip)
+            UpdatePointer(end);
         _isDragging = false;
         RootGrid.ReleaseMouseCapture();
 
@@ -203,11 +224,7 @@ public partial class CaptureOverlayWindow : Window
 
         if (e.Key == Key.Space && _isDragging)
         {
-            if (!_spaceHeld)
-            {
-                _spaceHeld = true;
-                _lastSpaceDragDip = _currentDip;
-            }
+            _spaceHeld = true;
             e.Handled = true;
             return;
         }
@@ -223,9 +240,10 @@ public partial class CaptureOverlayWindow : Window
         {
             try
             {
-                System.Windows.Clipboard.SetText(_currentHex);
+                var (px, py) = DipToPhysical(_currentDip);
+                System.Windows.Clipboard.SetText(_snapshot.GetPixelHex(px, py));
                 _hexCopiedUntil = DateTime.UtcNow.AddSeconds(1.2);
-                UpdateLoupe(_currentDip);
+                RequestFrame();
             }
             catch { }
             e.Handled = true;
@@ -306,8 +324,6 @@ public partial class CaptureOverlayWindow : Window
             CrosshairVShadow.Visibility = Visibility.Collapsed;
             CrosshairV.Visibility = Visibility.Collapsed;
         }
-
-        UpdateLoupe(dip);
     }
 
     private void UpdateSelectionVisuals()
@@ -318,8 +334,6 @@ public partial class CaptureOverlayWindow : Window
         CrosshairVShadow.Visibility = Visibility.Collapsed;
         CrosshairV.Visibility = Visibility.Collapsed;
 
-        UpdateDimOverlay(_selectionDip);
-
         double x = _selectionDip.X;
         double y = _selectionDip.Y;
         double w = _selectionDip.Width;
@@ -328,17 +342,19 @@ public partial class CaptureOverlayWindow : Window
         bool visible = w >= 1 && h >= 1;
         var vis = visible ? Visibility.Visible : Visibility.Collapsed;
 
-        SelectionOuterBorder.Visibility = vis;
-        SelectionBorder.Visibility = vis;
-        Canvas.SetLeft(SelectionOuterBorder, x - 1);
-        Canvas.SetTop(SelectionOuterBorder, y - 1);
-        SelectionOuterBorder.Width = w + 2;
-        SelectionOuterBorder.Height = h + 2;
+        bool visibilityChanged = SelectionImage.Visibility != vis;
+        if (visibilityChanged)
+        {
+            DimOverlay.Background = visible ? DragVeilBrush : HoverVeilBrush;
+            SelectionImage.Visibility = vis;
+            SelectionOuterBorder.Visibility = vis;
+            SelectionBorder.Visibility = vis;
+            DimensionsBadge.Visibility = vis;
+        }
 
-        Canvas.SetLeft(SelectionBorder, x);
-        Canvas.SetTop(SelectionBorder, y);
-        SelectionBorder.Width = w;
-        SelectionBorder.Height = h;
+        SetBounds(SelectionOuterBorder, x - 1, y - 1, w + 2, h + 2);
+        SetBounds(SelectionBorder, x, y, w, h);
+        SetBounds(SelectionImage, x, y, w, h);
 
         // Corner handles
         bool showHandles = visible && w >= 16 && h >= 16;
@@ -368,13 +384,18 @@ public partial class CaptureOverlayWindow : Window
         SetLine(ThirdsH1, x, y + h / 3.0, x + w, y + h / 3.0, showThirds);
         SetLine(ThirdsH2, x, y + 2.0 * h / 3.0, x + w, y + 2.0 * h / 3.0, showThirds);
 
-        // Live physical dimensions pill
+        // Keep the reveal, dimensions and final crop on the same physical pixels.
         if (visible)
         {
             var physRect = SelectionToPhysicalRect();
-            DimensionsText.Text = $"{physRect.Width} × {physRect.Height}";
-            DimensionsBadge.Visibility = Visibility.Visible;
-            DimensionsBadge.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+            // The snapshot is 96 DPI, so absolute brush coordinates are source pixels.
+            SelectionBrush.Viewbox = new Rect(physRect.X, physRect.Y, physRect.Width, physRect.Height);
+            string dimensions = $"{physRect.Width} × {physRect.Height}";
+            if (visibilityChanged || DimensionsText.Text != dimensions)
+            {
+                DimensionsText.Text = dimensions;
+                DimensionsBadge.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+            }
 
             double badgeW = DimensionsBadge.DesiredSize.Width;
             double badgeH = DimensionsBadge.DesiredSize.Height;
@@ -386,26 +407,14 @@ public partial class CaptureOverlayWindow : Window
             Canvas.SetLeft(DimensionsBadge, bx);
             Canvas.SetTop(DimensionsBadge, by);
         }
-        else
-        {
-            DimensionsBadge.Visibility = Visibility.Collapsed;
-        }
     }
 
-    private void UpdateDimOverlay(Rect cutout)
+    private static void SetBounds(FrameworkElement element, double x, double y, double width, double height)
     {
-        var fullRect = new RectangleGeometry(new Rect(0, 0, Math.Max(1, ActualWidth), Math.Max(1, ActualHeight)));
-        if (cutout.IsEmpty || cutout.Width < 1 || cutout.Height < 1)
-        {
-            DimOverlayPath.Fill = HoverVeilBrush;
-            DimOverlayPath.Data = fullRect;
-        }
-        else
-        {
-            DimOverlayPath.Fill = DragVeilBrush;
-            var selectionGeom = new RectangleGeometry(cutout);
-            DimOverlayPath.Data = new CombinedGeometry(GeometryCombineMode.Exclude, fullRect, selectionGeom);
-        }
+        Canvas.SetLeft(element, x);
+        Canvas.SetTop(element, y);
+        element.Width = width;
+        element.Height = height;
     }
 
     private void UpdateLoupe(System.Windows.Point dip)
@@ -453,22 +462,14 @@ public partial class CaptureOverlayWindow : Window
             0);
 
         var (r, g, b) = _snapshot.GetPixelRgb(px, py);
-        _currentHex = $"#{r:X2}{g:X2}{b:X2}";
-        ColorSwatch.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+        _swatchBrush.Color = System.Windows.Media.Color.FromRgb(r, g, b);
 
         if (DateTime.UtcNow < _hexCopiedUntil)
-        {
-            LoupePrimaryText.Text = $"Copied {_currentHex}";
-        }
-        else if (_isDragging && _selectionDip.Width >= 1 && _selectionDip.Height >= 1)
-        {
-            var pr = SelectionToPhysicalRect();
-            LoupePrimaryText.Text = $"{pr.Width} × {pr.Height} px";
-        }
+            LoupePrimaryText.Text = $"Copied #{r:X2}{g:X2}{b:X2}";
+        else if (_isDragging && SelectionImage.Visibility == Visibility.Visible)
+            LoupePrimaryText.Text = $"{DimensionsText.Text} px";
         else
-        {
-            LoupePrimaryText.Text = _currentHex;
-        }
+            LoupePrimaryText.Text = $"#{r:X2}{g:X2}{b:X2}";
 
         LoupeSecondaryText.Text = $"X:{px + _snapshot.VirtualLeft} Y:{py + _snapshot.VirtualTop}";
 

@@ -28,15 +28,21 @@
                RenderOptions.BitmapScalingMode="NearestNeighbor"
                IsHitTestVisible="False"/>
 
-        <!-- Dim veil with cutout for active selection -->
-        <Path x:Name="DimOverlayPath"
-              Fill="#66000000"
-              IsHitTestVisible="False"/>
+        <Border x:Name="DimOverlay" IsHitTestVisible="False"/>
 
         <!-- Dynamic guidelines, selection frame, dimensions pill, and magnifier loupe -->
         <Canvas x:Name="OverlayCanvas"
                 IsHitTestVisible="False"
                 ClipToBounds="True">
+
+            <!-- Reveal the matching part of the frozen snapshot beneath the guides. -->
+            <Rectangle x:Name="SelectionImage"
+                       RenderOptions.BitmapScalingMode="NearestNeighbor"
+                       Visibility="Collapsed">
+                <Rectangle.Fill>
+                    <ImageBrush x:Name="SelectionBrush" ViewboxUnits="Absolute" Stretch="Fill"/>
+                </Rectangle.Fill>
+            </Rectangle>
 
             <!-- Full-screen hover crosshair guidelines (dark shadow + bright hairline for contrast) -->
             <Line x:Name="CrosshairHShadow" Stroke="#99000000" StrokeThickness="2" Visibility="Collapsed"/>
