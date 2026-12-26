@@ -200,12 +200,17 @@ public partial class App : System.Windows.Application
                 await Task.Delay(delayMs);
 
             var snapshot = ScreenCaptureService.CaptureVirtualScreen();
-            var overlay = new CaptureOverlayWindow(snapshot, _settings);
+            var overlay = new CaptureOverlayWindow(snapshot, _settings, recording: false);
             bool? accepted = overlay.ShowDialog();
 
-            if (accepted == true && overlay.Result is not null)
+            if (accepted == true && overlay.Result is { } target)
             {
-                HandleCaptureCompleted(overlay.Result);
+                var bounds = target.Bounds;
+                var capture = target.Window != 0
+                    ? await ScreenCaptureService.CaptureWindowAsync(target.Window, _settings.AutoCorrectColors)
+                    : ScreenCaptureService.CropRegion(snapshot, new Int32Rect(bounds.X - snapshot.VirtualLeft,
+                        bounds.Y - snapshot.VirtualTop, bounds.Width, bounds.Height), _settings.AutoCorrectColors);
+                HandleCaptureCompleted(capture);
             }
         }
         catch (Exception ex)

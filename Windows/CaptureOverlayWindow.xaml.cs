@@ -30,20 +30,25 @@ public partial class CaptureOverlayWindow : Window
     }
 
     private bool _isDragging;
-    private bool _spaceHeld;
+    private readonly CaptureSelectionMode _mode = new();
+    private readonly List<CaptureTarget> _windows = WindowPicker.Snapshot();
+    private readonly bool _recording;
+    private CaptureTarget? _hovered;
+    private bool _windowPressed;
     private System.Windows.Point _dragStartDip;
     private System.Windows.Point _currentDip;
     private bool _framePending;
     private Rect _selectionDip;
     private DateTime _hexCopiedUntil = DateTime.MinValue;
 
-    public CaptureResult? Result { get; private set; }
+    public CaptureTarget? Result { get; private set; }
 
-    public CaptureOverlayWindow(VirtualScreenSnapshot snapshot, AppSettings settings)
+    public CaptureOverlayWindow(VirtualScreenSnapshot snapshot, AppSettings settings, bool recording)
     {
         InitializeComponent();
         _snapshot = snapshot;
         _settings = settings;
+        _recording = recording;
 
         BackdropImage.Source = _snapshot.Bitmap;
         SelectionBrush.ImageSource = _snapshot.Bitmap;
@@ -101,6 +106,11 @@ public partial class CaptureOverlayWindow : Window
 
     private void PositionHintBanner()
     {
+        string action = _recording ? "record" : "capture";
+        HintText.Text = _mode.PickingWindow
+            ? $"Click a window to {action}  •  Space for region  •  Esc to cancel"
+            : $"Drag to {action}  •  Space for window  •  Hold Space to move  •  Shift for square  •  C for hex  •  Esc to cancel";
+        HintBanner.MaxWidth = Math.Max(1, SystemParameters.PrimaryScreenWidth - 24);
         HintBanner.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
         double bannerWidth = HintBanner.DesiredSize.Width;
 
@@ -134,6 +144,13 @@ public partial class CaptureOverlayWindow : Window
 
     private void RootGrid_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (_mode.PickingWindow)
+        {
+            UpdatePointer(e.GetPosition(RootGrid));
+            _windowPressed = _hovered.HasValue;
+            RequestFrame();
+            return;
+        }
         _dragStartDip = e.GetPosition(RootGrid);
         _currentDip = _dragStartDip;
         _isDragging = true;
@@ -153,9 +170,21 @@ public partial class CaptureOverlayWindow : Window
     // Keep input current for Space, Enter and mouse-up even between rendered frames.
     private void UpdatePointer(System.Windows.Point pos)
     {
-        if (_isDragging)
+        if (_mode.PickingWindow)
         {
-            if (_spaceHeld)
+            var (x, y) = DipToPhysical(pos);
+            var desktop = new System.Drawing.Rectangle(_snapshot.VirtualLeft, _snapshot.VirtualTop,
+                _snapshot.Width, _snapshot.Height);
+            _hovered = CaptureTarget.WindowAt(_windows, new System.Drawing.Point(x + desktop.X, y + desktop.Y), desktop);
+            _selectionDip = _hovered is { Bounds: var bounds }
+                ? new Rect(PhysicalToDip(bounds.Left - desktop.X, bounds.Top - desktop.Y),
+                           PhysicalToDip(bounds.Right - desktop.X, bounds.Bottom - desktop.Y))
+                : default;
+        }
+        else if (_isDragging)
+        {
+            if (pos != _currentDip) _mode.PointerMoved();
+            if (_mode.Moving)
             {
                 var delta = pos - _currentDip;
                 double x = Math.Clamp(_selectionDip.X + delta.X, 0, Math.Max(0, ActualWidth - _selectionDip.Width));
@@ -182,9 +211,8 @@ public partial class CaptureOverlayWindow : Window
         CompositionTarget.Rendering -= RenderFrame;
         _framePending = false;
 
-        if (_isDragging)
-            UpdateSelectionVisuals();
-        else
+        UpdateSelectionVisuals();
+        if (!_isDragging && !_mode.PickingWindow)
             UpdateHoverVisuals(_currentDip);
 
         UpdateLoupe(_currentDip);
@@ -198,6 +226,13 @@ public partial class CaptureOverlayWindow : Window
 
     private void RootGrid_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (_mode.PickingWindow)
+        {
+            UpdatePointer(e.GetPosition(RootGrid));
+            if (_windowPressed && _hovered.HasValue) CommitSelection();
+            _windowPressed = false;
+            return;
+        }
         if (!_isDragging) return;
         var end = e.GetPosition(RootGrid);
         if (end != _currentDip)
@@ -222,9 +257,13 @@ public partial class CaptureOverlayWindow : Window
             return;
         }
 
-        if (e.Key == Key.Space && _isDragging)
+        if (e.Key == Key.Space)
         {
-            _spaceHeld = true;
+            if (!e.IsRepeat)
+            {
+                _mode.PressSpace(_isDragging);
+                if (!_isDragging) SwitchMode();
+            }
             e.Handled = true;
             return;
         }
@@ -236,7 +275,7 @@ public partial class CaptureOverlayWindow : Window
             return;
         }
 
-        if (e.Key == Key.C && !_isDragging)
+        if (e.Key == Key.C && !_isDragging && !_mode.PickingWindow)
         {
             try
             {
@@ -269,7 +308,13 @@ public partial class CaptureOverlayWindow : Window
     {
         if (e.Key == Key.Space)
         {
-            _spaceHeld = false;
+            if (!_mode.Moving) return;
+            _mode.ReleaseSpace();
+            if (_mode.PickingWindow)
+            {
+                SwitchMode();
+                return;
+            }
             // Re-anchor drag start to the opposite corner of current selection so continuing to resize feels seamless
             if (_isDragging)
             {
@@ -282,6 +327,19 @@ public partial class CaptureOverlayWindow : Window
                 _dragStartDip = new System.Windows.Point(startX, startY);
             }
         }
+    }
+
+    private void SwitchMode()
+    {
+        _isDragging = _windowPressed = false;
+        RootGrid.ReleaseMouseCapture();
+        _hovered = null;
+        _selectionDip = default;
+        Cursor = _mode.PickingWindow ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Cross;
+        HintBanner.Opacity = 1;
+        PositionHintBanner();
+        UpdatePointer(_currentDip);
+        RequestFrame();
     }
 
     private Rect ComputeSelectionRect(System.Windows.Point start, System.Windows.Point end, bool lockSquare)
@@ -328,7 +386,9 @@ public partial class CaptureOverlayWindow : Window
 
     private void UpdateSelectionVisuals()
     {
-        // Hide hover crosshair once actively dragging a selection
+        if (!_isDragging && !_mode.PickingWindow && SelectionImage.Visibility != Visibility.Visible)
+            return;
+
         CrosshairHShadow.Visibility = Visibility.Collapsed;
         CrosshairH.Visibility = Visibility.Collapsed;
         CrosshairVShadow.Visibility = Visibility.Collapsed;
@@ -357,7 +417,7 @@ public partial class CaptureOverlayWindow : Window
         SetBounds(SelectionImage, x, y, w, h);
 
         // Corner handles
-        bool showHandles = visible && w >= 16 && h >= 16;
+        bool showHandles = !_mode.PickingWindow && visible && w >= 16 && h >= 16;
         var hVis = showHandles ? Visibility.Visible : Visibility.Collapsed;
         HandleTL.Visibility = hVis;
         HandleTR.Visibility = hVis;
@@ -372,7 +432,7 @@ public partial class CaptureOverlayWindow : Window
         }
 
         // Edge extension guidelines & subtle rule-of-thirds grid
-        bool showGuides = visible && _settings.ShowGuidelines;
+        bool showGuides = !_mode.PickingWindow && visible && _settings.ShowGuidelines;
         SetLine(GuideLeft, x, 0, x, ActualHeight, showGuides);
         SetLine(GuideRight, x + w, 0, x + w, ActualHeight, showGuides);
         SetLine(GuideTop, 0, y, ActualWidth, y, showGuides);
@@ -419,7 +479,7 @@ public partial class CaptureOverlayWindow : Window
 
     private void UpdateLoupe(System.Windows.Point dip)
     {
-        if (!_settings.ShowMagnifierLoupe)
+        if (_mode.PickingWindow || !_settings.ShowMagnifierLoupe)
         {
             LoupeCard.Visibility = Visibility.Collapsed;
             return;
@@ -520,16 +580,15 @@ public partial class CaptureOverlayWindow : Window
             return;
         }
 
-        Result = ScreenCaptureService.CropRegion(_snapshot, physRect, _settings.AutoCorrectColors);
+        Result = _hovered ?? new CaptureTarget(new System.Drawing.Rectangle(
+            physRect.X + _snapshot.VirtualLeft, physRect.Y + _snapshot.VirtualTop, physRect.Width, physRect.Height));
         DialogResult = true;
-        Close();
     }
 
     private void CancelCapture()
     {
         Result = null;
         DialogResult = false;
-        Close();
     }
 
     private static void SetLine(System.Windows.Shapes.Line line, double x1, double y1, double x2, double y2, bool visible)
