@@ -19,18 +19,28 @@ internal static class VideoRecorder
         using var region = window == null ? new RegionFrame(target.Bounds) : null;
         var layout = new RecordingLayout(window?.Size ?? target.Bounds.Size);
         var temporary = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.mp4");
+        var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+        bool finalized = false;
         try
         {
-            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+            using (file)
             {
                 if (!await EncodeAsync(file, layout, ReadFrame, stop)) return false;
             }
-            File.Move(temporary, path);
-            return true;
+            finalized = true;
+            try
+            {
+                File.Move(temporary, path);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new IOException($"Could not rename the recording. Your video is saved at {temporary}", ex);
+            }
         }
         finally
         {
-            ScreenshotStorageService.TryDeleteFile(temporary);
+            if (!finalized) ScreenshotStorageService.TryDeleteFile(temporary);
         }
 
         Task<byte[]?> ReadFrame(CancellationToken token) => window != null
@@ -89,9 +99,9 @@ internal static class VideoRecorder
                 if (wait > TimeSpan.Zero) await Task.Delay(wait, stop);
                 if (stop.IsCancellationRequested) return;
 
+                var timestamp = clock.Elapsed;
                 var pixels = await readFrame(stop);
                 if (pixels == null || stop.IsCancellationRequested) return;
-                var timestamp = clock.Elapsed;
                 if (!clock.IsRunning) clock.Start();
                 nextFrame = timestamp + FrameInterval;
                 sample = MediaStreamSample.CreateFromBuffer(layout.Pad(pixels).AsBuffer(), timestamp);
