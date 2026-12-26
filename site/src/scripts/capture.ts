@@ -51,10 +51,11 @@ export async function crop({ canvas, scale }: Shot, area?: Area): Promise<Captur
   return { url: URL.createObjectURL(blob), name: fileName(), width: cut.width, height: cut.height, scale, blob: async () => blob };
 }
 
-/** Throws when the browser refuses the clipboard. */
-export const copy = (capture: Capture) =>
+/** Rejects when the browser has no clipboard or refuses it. */
+export async function copy(capture: Capture): Promise<void> {
   // Safari only accepts a copy that starts inside the click, so it gets the promise.
-  navigator.clipboard.write([new ClipboardItem({ 'image/png': capture.blob() })]);
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': capture.blob() })]);
+}
 
 export function save({ url, name }: Capture): void {
   const link = document.createElement('a');
