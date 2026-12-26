@@ -37,9 +37,6 @@ export function fileName(now = new Date()): string {
   return `CleanSnap ${date} at ${time}.png`;
 }
 
-const toBlob = (canvas: HTMLCanvasElement) =>
-  new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Empty capture')))));
-
 /** Frees a picture once no preview, pin or message holds its capture any more. */
 const pictures = new FinalizationRegistry<string>((url) => URL.revokeObjectURL(url));
 
@@ -50,7 +47,8 @@ export async function crop({ canvas, scale }: Shot, area?: Area): Promise<Captur
   piece.width = cut.width;
   piece.height = cut.height;
   piece.getContext('2d')!.drawImage(canvas, -cut.x, -cut.y);
-  const blob = await toBlob(piece);
+  // Chrome's toBlob() and convertToBlob() wait for an idle moment, which can take 7 seconds on a busy computer.
+  const blob = await (await fetch(piece.toDataURL())).blob();
   const url = URL.createObjectURL(blob);
   const capture = { url, name: fileName(), width: cut.width, height: cut.height, scale, blob: async () => blob };
   pictures.register(capture, url);

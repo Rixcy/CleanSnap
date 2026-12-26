@@ -58,6 +58,16 @@ test('still works on a page that a translator or an extension has added files to
   await expect(preview(page).locator('.size')).toHaveText('400 × 240');
 });
 
+test('the preview does not wait for a busy computer', async ({ page }) => {
+  // Chrome puts these off until it has nothing else to do, for up to 7 seconds.
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.toBlob = () => {};
+    OffscreenCanvas.prototype.convertToBlob = () => new Promise(() => {});
+  });
+  await drag(page, { x: 200, y: 200 }, { x: 600, y: 440 });
+  await expect(preview(page).locator('.size')).toHaveText('400 × 240');
+});
+
 test('a copied preview that newer ones push out leaves the others alone', async ({ page }) => {
   const cards = page.locator('[data-live-cards] .card');
   const take = async (width: number) => {
