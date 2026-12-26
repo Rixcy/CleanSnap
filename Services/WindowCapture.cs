@@ -107,8 +107,8 @@ internal sealed class WindowCapture : IDisposable
         nint dxgi = 0, inspectable = 0;
         try
         {
-            var iid = new Guid("54EC77FA-1377-44E6-8C32-88FD5F44C000");
-            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(device, ref iid, out dxgi));
+            var iidDxgiDevice = new Guid("54EC77FA-1377-44E6-8C32-88FD5F44C84C");
+            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(device, ref iidDxgiDevice, out dxgi));
             CreateDirect3D11DeviceFromDXGIDevice(dxgi, out inspectable);
             return MarshalInterface<IDirect3DDevice>.FromAbi(inspectable);
         }

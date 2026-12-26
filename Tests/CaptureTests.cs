@@ -8,6 +8,12 @@ using CleanSnap.Models;
 using CleanSnap.Services;
 
 // Run on Windows with: dotnet run --project Tests/CaptureTests.csproj
+if (args is ["--window"])
+{
+    await WindowCaptureTests.RunAsync();
+    return;
+}
+
 // Pure black and white outside the selection must not influence its levels.
 byte[] pixels = [
     0, 0, 0, 255,
@@ -39,6 +45,7 @@ ExpectPixels(ScreenCaptureService.CropRegion(snapshot, new Int32Rect(0, 0, 5, 1)
 
 SingleInstanceTests.Run();
 BackgroundWorkTests.Run();
+await WindowCaptureTests.RunAsync();
 PreviewClickTests.Run(shotFolder: args.FirstOrDefault());
 await VerifyRecordingAsync();
 
