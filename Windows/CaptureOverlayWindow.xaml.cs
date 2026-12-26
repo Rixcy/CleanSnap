@@ -108,7 +108,7 @@ public partial class CaptureOverlayWindow : Window
     private void PositionHintBanner()
     {
         string action = _recording ? "record" : "capture";
-        string tip = _recording ? $"  •  {CaptureShortcut.RecordLabel} to stop" : "  •  C for hex";
+        string tip = _recording ? $"  •  {CaptureShortcut.RecordLabel} to stop" : _mode.PickingWindow ? "" : "  •  C for hex";
         HintText.Text = _mode.PickingWindow
             ? $"Click a window to {action}  •  Space for region{tip}  •  Esc to cancel"
             : $"Drag to {action}  •  Space for window  •  Hold Space to move  •  Shift for square{tip}  •  Esc to cancel";
