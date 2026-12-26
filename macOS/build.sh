@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=${1:-1.0.0}
+version=${version#v}
+if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Expected a version such as v1.0.0" >&2
+    exit 2
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+app="$work/CleanSnap.app"
+contents="$app/Contents"
+icons="$work/CleanSnap.iconset"
+mkdir -p "$contents/MacOS" "$contents/Resources" "$icons" dist
+
+xcrun swiftc macOS/Sources/CaptureModel.swift macOS/Tests/main.swift -o "$work/tests"
+"$work/tests"
+for arch in arm64 x86_64; do
+    xcrun --sdk macosx swiftc -swift-version 5 -target "$arch-apple-macosx14.0" -O \
+        -framework Carbon -framework ScreenCaptureKit -framework ServiceManagement \
+        macOS/Sources/*.swift -o "$work/$arch"
+done
+binary="$contents/MacOS/CleanSnap"
+xcrun lipo -create "$work/arm64" "$work/x86_64" -output "$binary"
+xcrun lipo "$binary" -verify_arch arm64 x86_64
+
+cp macOS/Info.plist "$contents/"
+for key in CFBundleVersion CFBundleShortVersionString; do
+    plutil -replace "$key" -string "$version" "$contents/Info.plist"
+done
+plutil -lint "$contents/Info.plist"
+for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" Assets/CleanSnap.png --out "$icons/icon_${size}x${size}.png" >/dev/null
+    double=$((size * 2))
+    sips -z "$double" "$double" Assets/CleanSnap.png --out "$icons/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$icons" -o "$contents/Resources/CleanSnap.icns"
+cp LICENSE "$contents/Resources/"
+codesign --force --sign - "$app"
+codesign --verify --strict --all-architectures "$app"
+archive="CleanSnap-$version-macos-universal.zip"
+ditto -c -k --keepParent "$app" "$work/$archive"
+ditto -x -k "$work/$archive" "$work/unpacked"
+codesign --verify --strict --all-architectures "$work/unpacked/CleanSnap.app"
+mv "$work/$archive" "dist/$archive"
+shasum -a 256 "dist/$archive"

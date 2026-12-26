@@ -34,6 +34,7 @@ public sealed class GlobalHotkeyHook : IDisposable
     public Func<int, bool, bool, bool, bool, bool>? KeyRecorderCallback { get; set; }
 
     public event Action<bool>? HotkeyPressed;
+    public event Action? PastePressed;
 
     public GlobalHotkeyHook()
     {
@@ -101,6 +102,9 @@ public sealed class GlobalHotkeyHook : IDisposable
                         return (IntPtr)1;
                     }
                 }
+
+                if (!IsPaused && isKeyDown && vk == 'V' && GetCurrentModifiers() == (false, true, false, false))
+                    PastePressed?.Invoke();
             }
         }
 
