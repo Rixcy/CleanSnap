@@ -21,6 +21,11 @@ public partial class App : System.Windows.Application
     private SettingsWindow? _settingsWindow;
     private OnboardingWindow? _onboardingWindow;
     private bool _isCapturing;
+    private bool _quitAfterSaving;
+    private CancellationTokenSource? _recording;
+    private Icon? _recordingIcon;
+    private WinForms.ToolStripMenuItem _recordMenuItem = null!;
+    private const string RecordLabel = $"Record Region ({CaptureShortcut.RecordLabel})";
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -39,7 +44,7 @@ public partial class App : System.Windows.Application
 
         _hotkeyHook = new GlobalHotkeyHook();
         _hotkeyHook.Configure(_settings);
-        _hotkeyHook.HotkeyPressed += () => Dispatcher.BeginInvoke(() => StartRegionCapture(delayMs: 0));
+        _hotkeyHook.HotkeyPressed += record => Dispatcher.BeginInvoke(() => StartCapture(record, delayMs: 0));
         _hotkeyHook.Install();
 
         InitializeTrayIcon();
@@ -60,7 +65,7 @@ public partial class App : System.Windows.Application
         _trayIcon?.ShowBalloonTip(
             2500,
             "CleanSnap Ready",
-            $"Press {_settings.FormatHotkeyDisplay()} to capture a region.\nSaving to {_settings.SaveFolder}",
+            $"Press {_settings.FormatHotkeyDisplay()} for a screenshot.\n{CaptureShortcut.RecordLabel} to start or stop recording.",
             WinForms.ToolTipIcon.None);
     }
 
@@ -71,10 +76,15 @@ public partial class App : System.Windows.Application
 
         _captureMenuItem = new WinForms.ToolStripMenuItem($"Capture Region ({_settings.FormatHotkeyDisplay()})");
         _captureMenuItem.Font = new Font(_captureMenuItem.Font, System.Drawing.FontStyle.Bold);
-        _captureMenuItem.Click += (_, _) => Dispatcher.BeginInvoke(() => StartRegionCapture(delayMs: 140));
+        _captureMenuItem.Click += (_, _) => Dispatcher.BeginInvoke(() => StartCapture(false, delayMs: 140));
         menu.Items.Add(_captureMenuItem);
 
-        var openFolderItem = new WinForms.ToolStripMenuItem("Open Screenshots Folder");
+        _recordingIcon = TrayIconFactory.CreateRecordingIcon();
+        _recordMenuItem = new WinForms.ToolStripMenuItem(RecordLabel);
+        _recordMenuItem.Click += (_, _) => Dispatcher.BeginInvoke(() => StartCapture(true, delayMs: 140));
+        menu.Items.Add(_recordMenuItem);
+
+        var openFolderItem = new WinForms.ToolStripMenuItem("Open Captures Folder");
         openFolderItem.Click += (_, _) => ScreenshotStorageService.OpenFolder(_settings.EnsureSaveFolder());
         menu.Items.Add(openFolderItem);
 
@@ -130,7 +140,15 @@ public partial class App : System.Windows.Application
         menu.Items.Add(settingsItem);
 
         var quitItem = new WinForms.ToolStripMenuItem("Quit CleanSnap");
-        quitItem.Click += (_, _) => Dispatcher.BeginInvoke(() => Shutdown());
+        quitItem.Click += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_recording == null) Shutdown();
+            else
+            {
+                _quitAfterSaving = true;
+                StopRecording();
+            }
+        });
         menu.Items.Add(quitItem);
 
         _trayIcon = new WinForms.NotifyIcon
@@ -141,11 +159,10 @@ public partial class App : System.Windows.Application
             Visible = true
         };
 
-        // Single left-click on tray icon launches capture immediately
         _trayIcon.MouseClick += (_, args) =>
         {
             if (args.Button == WinForms.MouseButtons.Left)
-                Dispatcher.BeginInvoke(() => StartRegionCapture(delayMs: 60));
+                Dispatcher.BeginInvoke(() => StartCapture(_recording != null, delayMs: 60));
         };
     }
 
@@ -189,33 +206,92 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private async void StartRegionCapture(int delayMs)
+    private async void StartCapture(bool record, int delayMs)
     {
+        if (record && _recording != null)
+        {
+            StopRecording();
+            return;
+        }
         if (_isCapturing) return;
         _isCapturing = true;
-
         try
         {
-            if (delayMs > 0)
-                await Task.Delay(delayMs);
+            if (delayMs > 0) await Task.Delay(delayMs);
+            var (target, screenshot) = SelectTarget(record);
+            if (target == null) return;
 
-            var snapshot = ScreenCaptureService.CaptureVirtualScreen();
-            var overlay = new CaptureOverlayWindow(snapshot, _settings);
-            bool? accepted = overlay.ShowDialog();
-
-            if (accepted == true && overlay.Result is not null)
-            {
-                HandleCaptureCompleted(overlay.Result);
-            }
+            if (record)
+                await RecordAsync(target.Value);
+            else
+                HandleCaptureCompleted(screenshot ?? await ScreenCaptureService.CaptureWindowAsync(
+                    target.Value.Window, _settings.AutoCorrectColors));
         }
         catch (Exception ex)
         {
-            _trayIcon?.ShowBalloonTip(3000, "CleanSnap Capture Error", ex.Message, WinForms.ToolTipIcon.Error);
+            _trayIcon?.ShowBalloonTip(3000, record ? "Recording failed" : "Capture failed",
+                ex.Message, WinForms.ToolTipIcon.Error);
         }
         finally
         {
             _isCapturing = false;
+            if (_quitAfterSaving) Shutdown();
         }
+    }
+
+    private (CaptureTarget? Target, CaptureResult? Screenshot) SelectTarget(bool record)
+    {
+        var snapshot = ScreenCaptureService.CaptureVirtualScreen();
+        var overlay = new CaptureOverlayWindow(snapshot, _settings, record);
+        if (overlay.ShowDialog() != true || overlay.Result is not { } target)
+            return (null, null);
+        if (record || target.Window != 0) return (target, null);
+
+        var bounds = target.Bounds;
+        var crop = new Int32Rect(bounds.X - snapshot.VirtualLeft, bounds.Y - snapshot.VirtualTop,
+            bounds.Width, bounds.Height);
+        return (target, ScreenCaptureService.CropRegion(snapshot, crop, _settings.AutoCorrectColors));
+    }
+
+    private async Task RecordAsync(CaptureTarget target)
+    {
+        string path = ScreenshotStorageService.NewCapturePath(_settings, DateTime.Now, "mp4");
+        using var stop = new CancellationTokenSource();
+        _recording = stop;
+        try
+        {
+            _captureMenuItem!.Enabled = false;
+            _recordMenuItem.Text = $"Stop Recording ({CaptureShortcut.RecordLabel})";
+            _trayIcon!.Icon = _recordingIcon;
+            _trayIcon.Text = $"Recording — {CaptureShortcut.RecordLabel} or click to stop";
+
+            // Let the compositor retire the selection overlay before reading live screen pixels.
+            await Task.Delay(100);
+            if (stop.IsCancellationRequested) return;
+            bool saved = await Task.Run(() => VideoRecorder.RecordAsync(target, path, stop.Token));
+            if (saved)
+            {
+                string title = stop.IsCancellationRequested ? "Recording saved" : "Window changed — recording saved";
+                _trayIcon.ShowBalloonTip(3000, title, path, WinForms.ToolTipIcon.None);
+            }
+        }
+        finally
+        {
+            _recording = null;
+            _captureMenuItem!.Enabled = true;
+            _recordMenuItem.Enabled = true;
+            _recordMenuItem.Text = RecordLabel;
+            _trayIcon!.Icon = _trayIconGraphic;
+            _trayIcon.Text = TruncateTrayTooltip($"CleanSnap — {_settings.FormatHotkeyDisplay()}");
+        }
+    }
+
+    private void StopRecording()
+    {
+        _recording?.Cancel();
+        _recordMenuItem.Enabled = false;
+        _recordMenuItem.Text = "Saving recording…";
+        _trayIcon!.Text = "CleanSnap — Saving recording…";
     }
 
     private void HandleCaptureCompleted(CaptureResult capture)
@@ -256,7 +332,7 @@ public partial class App : System.Windows.Application
         _overlayManager.ReflowForSettings(_settings);
         if (_captureMenuItem is not null)
             _captureMenuItem.Text = $"Capture Region ({_settings.FormatHotkeyDisplay()})";
-        if (_trayIcon is not null)
+        if (_trayIcon is not null && _recording == null)
             _trayIcon.Text = TruncateTrayTooltip($"CleanSnap — {_settings.FormatHotkeyDisplay()}");
     }
 
@@ -312,6 +388,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _recording?.Cancel();
         _hotkeyHook?.Dispose();
         if (_trayIcon is not null)
         {
@@ -319,6 +396,7 @@ public partial class App : System.Windows.Application
             _trayIcon.Dispose();
         }
         _trayIconGraphic?.Dispose();
+        _recordingIcon?.Dispose();
         _singleInstanceMutex?.ReleaseMutex();
         _singleInstanceMutex?.Dispose();
         base.OnExit(e);

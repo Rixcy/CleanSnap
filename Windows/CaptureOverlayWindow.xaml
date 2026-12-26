@@ -170,7 +170,7 @@
                            Foreground="#E6F1F5F9"
                            FontFamily="Segoe UI"
                            FontSize="12"
-                           Text="Drag to capture region  •  Hold Space to move  •  Shift for square  •  C to copy hex  •  Esc to cancel"/>
+                           TextWrapping="Wrap" TextAlignment="Center"/>
             </Border>
         </Canvas>
     </Grid>

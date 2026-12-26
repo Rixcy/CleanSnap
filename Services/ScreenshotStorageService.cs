@@ -12,10 +12,18 @@ public static class ScreenshotStorageService
 {
     public static string SaveToConfiguredFolder(CaptureResult capture, AppSettings settings)
     {
-        string folder = settings.EnsureSaveFolder();
         string ext = settings.ImageFormat.Equals("JPEG", StringComparison.OrdinalIgnoreCase) ? "jpg" : "png";
+        string path = NewCapturePath(settings, capture.CapturedAt, ext);
+        SaveBitmapToFile(capture.Image, path, ext == "jpg" ? "JPEG" : "PNG");
+        capture.SavedFilePath = path;
+        return path;
+    }
+
+    internal static string NewCapturePath(AppSettings settings, DateTime capturedAt, string ext)
+    {
+        string folder = settings.EnsureSaveFolder();
         string prefix = SanitizeFileNamePrefix(settings.FileNamePrefix);
-        string stamp = capture.CapturedAt.ToString("yyyy-MM-dd 'at' HH.mm.ss");
+        string stamp = capturedAt.ToString("yyyy-MM-dd 'at' HH.mm.ss");
 
         string path = Path.Combine(folder, $"{prefix} {stamp}.{ext}");
         int counter = 2;
@@ -25,8 +33,6 @@ public static class ScreenshotStorageService
             counter++;
         }
 
-        SaveBitmapToFile(capture.Image, path, ext == "jpg" ? "JPEG" : "PNG");
-        capture.SavedFilePath = path;
         return path;
     }
 

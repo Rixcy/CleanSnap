@@ -116,6 +116,10 @@ public sealed class AppSettings
                         loaded.FileNamePrefix = "CleanSnap";
                     if (loaded.ImageFormat != "PNG" && loaded.ImageFormat != "JPEG")
                         loaded.ImageFormat = "PNG";
+                    // An older custom screenshot binding can overlap the new global recording key.
+                    if (new CaptureShortcut(loaded.HotkeyVirtualKey, loaded.HotkeyWin, loaded.HotkeyCtrl,
+                        loaded.HotkeyAlt, loaded.HotkeyShift) == CaptureShortcut.Record)
+                        loaded.HotkeyVirtualKey = 0x53;
                     loaded.OverlayCorner = NormalizeCorner(loaded.OverlayCorner);
                     // Preserve existing users who saved settings before HasCompletedOnboarding existed
                     if (!json.Contains(nameof(HasCompletedOnboarding), StringComparison.Ordinal))
