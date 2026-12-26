@@ -1,0 +1,49 @@
+---
+import Corner from '../components/Corner.astro';
+import Download from '../components/Download.astro';
+import Footer from '../components/Footer.astro';
+import Hero from '../components/Hero.astro';
+import Overlay from '../components/Overlay.astro';
+import Pinned from '../components/Pinned.astro';
+import Recording from '../components/Recording.astro';
+import Shortcuts from '../components/Shortcuts.astro';
+import Windows from '../components/Windows.astro';
+import Page from '../layouts/Page.astro';
+import { latestRelease } from '../lib/latest';
+import { REPO } from '../lib/release';
+
+const release = await latestRelease();
+const app = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'CleanSnap',
+  url: Astro.site,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: 'Windows 10, Windows 11',
+  softwareVersion: release.version,
+  downloadUrl: release.installer.url,
+  license: `${REPO}/blob/main/LICENSE`,
+  offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+};
+---
+
+<Page
+  title="CleanSnap: free screenshots and screen recording for Windows"
+  description="A free, open-source screenshot tool for Windows 10 and 11. Drag a box, then copy it, save it, pin it to your screen or drop it into another app. Try it on the page."
+>
+  <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(app)} />
+  <main>
+    <Hero release={release} />
+    <Corner />
+    <Pinned />
+    <Windows />
+    <Recording />
+    <Shortcuts />
+    <Download release={release} />
+  </main>
+  <Footer />
+  <Overlay />
+  <script>
+    import '../scripts/main';
+  </script>
+</Page>

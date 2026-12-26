@@ -1,0 +1,254 @@
+import { clamp, copy, save, say, type Capture, type Point } from './capture';
+import { carry } from './carry';
+
+export type Corner = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
+
+interface Hooks {
+  pin(capture: Capture, at?: Point): void;
+  /** Called when the last card has gone. */
+  empty?(): void;
+}
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const template = document.querySelector<HTMLTemplateElement>('[data-card-template]')!;
+
+/** The corner of a screen where previews pile up, newest nearest the corner. */
+export class Stack {
+  readonly cards: Card[] = [];
+  private corner: Corner = 'bottom-left';
+
+  constructor(
+    readonly box: HTMLElement,
+    readonly hooks: Hooks,
+  ) {
+    new ResizeObserver(() => this.arrange(false)).observe(box);
+  }
+
+  get right(): boolean {
+    return this.corner.endsWith('right');
+  }
+
+  async add(capture: Capture, alt = `Your capture, ${capture.width} by ${capture.height} pixels`): Promise<Card> {
+    const element = document.importNode(template.content.firstElementChild!, true) as HTMLElement;
+    const picture = element.querySelector('img')!;
+    picture.src = capture.url;
+    picture.alt = alt;
+    await picture.decode();
+    const card = new Card(this, capture, element);
+    this.box.append(element);
+    this.cards.unshift(card);
+    const most = this.box.clientHeight < 900 && this.box.clientWidth < 600 ? 2 : 4;
+    this.cards.splice(most).forEach((old) => old.element.remove());
+    this.arrange();
+    card.enter(this.corner.startsWith('top') ? -26 : 26);
+    return card;
+  }
+
+  /** Takes over a preview that was already in the page. */
+  adopt(element: HTMLElement, capture: Capture): void {
+    this.cards.push(new Card(this, capture, element));
+    this.arrange(false);
+  }
+
+  remove(card: Card): void {
+    this.cards.splice(this.cards.indexOf(card), 1);
+    this.arrange();
+    if (!this.cards.length) this.hooks.empty?.();
+  }
+
+  move(corner: Corner): void {
+    this.corner = corner;
+    this.arrange();
+  }
+
+  private arrange(animate = true): void {
+    const { clientWidth: width, clientHeight: height } = this.box;
+    const margin = width < 600 ? 14 : 22;
+    let edge = margin;
+    for (const { element, dock } of this.cards) {
+      const x = this.right ? width - margin - element.offsetWidth : margin;
+      dock({ x, y: this.corner.startsWith('top') ? edge : height - edge - element.offsetHeight }, animate);
+      edge += element.offsetHeight + 26;
+    }
+  }
+}
+
+export class Card {
+  private readonly face: HTMLElement;
+  private readonly flag: HTMLElement;
+  private readonly note: HTMLElement;
+  private home: Point = { x: 0, y: 0 };
+  private pressedAt = -Infinity;
+  private noteTimer = 0;
+
+  constructor(
+    private readonly stack: Stack,
+    readonly capture: Capture,
+    readonly element: HTMLElement,
+  ) {
+    this.face = element.querySelector('.face')!;
+    this.flag = element.querySelector('.flag')!;
+    this.note = element.querySelector('.toast')!;
+    element.querySelector('.size')!.textContent = `${capture.width} × ${capture.height}`;
+    this.face.addEventListener('pointerdown', (event) => this.press(event));
+    this.face.addEventListener('contextmenu', (event) => event.ctrlKey && event.preventDefault());
+    this.face.addEventListener('click', (event) => {
+      const button = (event.target as Element).closest<HTMLElement>('[data-do]');
+      if (button) void this.act(button.dataset.do!, event.altKey);
+    });
+  }
+
+  readonly dock = (home: Point, animate: boolean): void => {
+    this.home = home;
+    this.element.classList.toggle('held', !animate);
+    this.at(home);
+  };
+
+  enter(offset: number): void {
+    if (calm.matches) return;
+    const { x, y } = this.home;
+    this.element.animate([{ translate: `${x}px ${y + offset}px`, opacity: 0 }, { translate: `${x}px ${y}px`, opacity: 1 }], {
+      duration: 220,
+      easing: 'cubic-bezier(0.33, 1, 0.68, 1)',
+    });
+  }
+
+  toast(text: string): void {
+    this.note.textContent = text;
+    say(text);
+    clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => (this.note.textContent = ''), 1600);
+  }
+
+  focus(): void {
+    this.element.querySelector<HTMLElement>('[data-do="copy"]')!.focus({ preventScroll: true });
+  }
+
+  close(slide = false): void {
+    const focused = this.element.contains(document.activeElement);
+    const { x, y } = this.home;
+    const away = (this.element.offsetWidth + 40) * (this.stack.right ? 1 : -1);
+    this.element.inert = true;
+    this.stack.remove(this);
+    const leaving = this.element.animate(slide ? { translate: `${x + away}px ${y}px`, opacity: 0 } : { opacity: 0 }, {
+      duration: calm.matches ? 0 : 160,
+      easing: 'ease-in',
+      fill: 'forwards',
+    });
+    leaving.onfinish = () => this.element.remove();
+    if (!focused) return;
+    if (this.stack.cards[0]) this.stack.cards[0].focus();
+    else [...document.querySelectorAll<HTMLElement>('[data-capture]')].find((button) => button.getClientRects().length)?.focus({ preventScroll: true });
+  }
+
+  private async act(what: string, keep: boolean): Promise<void> {
+    if (what === 'copy') {
+      try {
+        await copy(this.capture);
+      } catch {
+        return this.toast('Copying is blocked here. Save works.');
+      }
+      this.toast('Copied to clipboard');
+      if (!keep) setTimeout(() => this.element.inert || this.close(), 900);
+    } else if (what === 'save') {
+      save(this.capture);
+      this.toast('Saved to your downloads');
+    } else if (what === 'folder') {
+      this.toast('In the app, this opens the folder');
+    } else if (what === 'pin') {
+      this.pin();
+    } else {
+      say(what === 'delete' ? 'Deleted' : 'Dismissed');
+      this.close();
+    }
+  }
+
+  private pin(at?: Point): void {
+    this.close();
+    this.stack.hooks.pin(this.capture, at);
+  }
+
+  private at({ x, y }: Point, opacity = 1): void {
+    this.element.style.translate = `${x}px ${y}px`;
+    this.element.style.opacity = String(opacity);
+  }
+
+  private hint(kind: '' | 'pin' | 'dismiss', text = ''): void {
+    this.element.dataset.hint = kind;
+    this.flag.textContent = text;
+  }
+
+  /** One press can become a flick at the edge, a pin, a file for another app, or a tap. */
+  private press(down: PointerEvent): void {
+    if (down.button !== 0 || (down.target as Element).closest('button')) return;
+    if (down.timeStamp - this.pressedAt < 320) return this.pin();
+    this.pressedAt = down.timeStamp;
+
+    const side = this.stack.right ? 1 : -1;
+    const done = new AbortController();
+    const listen = { signal: done.signal };
+    let last = { x: down.clientX, at: down.timeStamp };
+    let speed = 0;
+    let dx = 0;
+    let dy = 0;
+    let held = false;
+    let swiping = false;
+
+    const release = () => {
+      done.abort();
+      this.element.classList.remove('held', 'dragging');
+      this.hint('');
+    };
+
+    addEventListener('pointermove', (event) => {
+      if (event.pointerId !== down.pointerId) return;
+      dx = event.clientX - down.clientX;
+      dy = event.clientY - down.clientY;
+      if (!held && event.ctrlKey && Math.hypot(dx, dy) > 6) {
+        release();
+        return carry(this.capture, event);
+      }
+      held ||= Math.hypot(dx, dy) > 8;
+      if (!held) return;
+      this.element.classList.add('held', 'dragging');
+
+      const seconds = (event.timeStamp - last.at) / 1000;
+      if (seconds > 0.004) {
+        speed = ((event.clientX - last.x) / seconds) * side;
+        last = { x: event.clientX, at: event.timeStamp };
+      }
+      const push = dx * side;
+      swiping = push > 14 && push > Math.abs(dy) * 0.75;
+      if (swiping) {
+        this.at({ x: this.home.x + dx, y: this.home.y + dy * 0.2 }, clamp(1 - push / 200, 0.35, 1));
+        this.hint('dismiss', push < 44 ? '' : side > 0 ? 'Release to dismiss →' : '← Release to dismiss');
+      } else {
+        this.at({ x: this.home.x + dx, y: this.home.y + dy });
+        if (Math.hypot(dx, dy) > 36) this.hint('pin', 'Release to pin here');
+        else this.hint('');
+      }
+    }, listen);
+
+    addEventListener('pointerup', (event) => {
+      if (event.pointerId !== down.pointerId) return;
+      release();
+      const push = dx * side;
+      if (!held) {
+        if (event.pointerType !== 'mouse') this.element.classList.toggle('open');
+      } else if (swiping && (push >= 48 || (push >= 20 && speed >= 380))) {
+        say('Dismissed');
+        this.close(true);
+      } else if (!swiping && push < 10 && Math.hypot(dx, dy) > 36) {
+        this.pin({ x: this.home.x + dx, y: this.home.y + dy });
+      } else {
+        this.at(this.home);
+      }
+    }, listen);
+
+    addEventListener('pointercancel', (event) => {
+      if (event.pointerId !== down.pointerId) return;
+      release();
+      this.at(this.home);
+    }, listen);
+  }
+}

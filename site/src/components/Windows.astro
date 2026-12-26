@@ -1,0 +1,138 @@
+---
+import capture from '../assets/sheep-capture.png';
+import Frame from './Frame.astro';
+import Window from './Window.astro';
+
+const sightings = [
+  ['Mon', 'Next door’s vegetable patch'],
+  ['Tue', 'Outside the bakery at 6 am, first in line'],
+  ['Wed', 'On the shed roof. Nobody saw how'],
+  ['Thu', 'In the passenger seat, belt on'],
+  ['Fri', 'Home. Looked pleased with himself'],
+];
+---
+
+<section class="windows wrap" aria-labelledby="windows-title" data-window>
+  <div class="desk" data-picker>
+    <Window title="Where Brian has been" class="notes">
+      <dl>{sightings.map(([day, place]) => <div><dt>{day}</dt><dd>{place}</dd></div>)}</dl>
+      <button class="pick for-js" type="button" aria-label="Capture the window called Where Brian has been"></button>
+    </Window>
+    <Window title="Brian.png" class="photo">
+      <img src={capture.src} width={capture.width} height={capture.height} alt="A sheep looking up from a green hill" loading="lazy" draggable="false" />
+      <button class="pick for-js" type="button" aria-label="Capture the window called Brian.png"></button>
+    </Window>
+    <div class="frame" data-picked data-overlay aria-hidden="true" hidden><Frame /></div>
+  </div>
+  <div class="words">
+    <h2 id="windows-title">Space picks a whole window</h2>
+    <p class="lede">
+      Tap Space while you’re capturing, then click a window. You get all of it, even the part that’s behind something else.
+    </p>
+    <p class="lede for-js">Try the notes back there. The preview has the days you can’t see.</p>
+  </div>
+</section>
+
+<style>
+  .windows {
+    display: grid;
+    gap: 48px clamp(40px, 6vw, 96px);
+    align-items: center;
+    padding-block: clamp(80px, 9vw, 140px);
+  }
+
+  .lede {
+    max-width: 28em;
+    margin-top: 24px;
+  }
+
+  .lede + .lede {
+    margin-top: 16px;
+  }
+
+  .desk {
+    position: relative;
+    height: 480px;
+  }
+
+  .desk :global(.window) {
+    position: absolute;
+  }
+
+  .pick {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+  }
+
+  .pick:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .notes {
+    top: 0;
+    left: 0;
+    width: min(440px, 88%);
+  }
+
+  .notes dl {
+    margin: 0;
+    font: 400 15px/22px var(--app);
+  }
+
+  .notes dl > div {
+    display: grid;
+    grid-template-columns: 3.2em 1fr;
+    padding: 12px 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .notes dl > div:first-child {
+    border: 0;
+  }
+
+  .notes dt {
+    font-weight: 600;
+  }
+
+  .notes dd {
+    margin: 0;
+  }
+
+  .photo {
+    right: 0;
+    bottom: 0;
+    width: min(420px, 84%);
+  }
+
+  .photo :global(.inside) {
+    padding: 0;
+  }
+
+  .photo img {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+  }
+
+  .frame {
+    position: absolute;
+    z-index: 3;
+  }
+
+  @media (min-width: 960px) {
+    .windows {
+      grid-template-columns: 1.15fr 1fr;
+    }
+  }
+
+  @media (max-width: 959px) {
+    .words {
+      order: -1;
+    }
+  }
+</style>

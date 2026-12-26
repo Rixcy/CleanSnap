@@ -1,0 +1,251 @@
+---
+import capture from '../assets/sheep-capture.png';
+import Card from './Card.astro';
+import Icon from './Icon.astro';
+import Window from './Window.astro';
+
+const corners = [
+  ['top-left', 'Top left'],
+  ['top-right', 'Top right'],
+  ['bottom-left', 'Bottom left'],
+  ['bottom-right', 'Bottom right'],
+];
+---
+
+<section class="corner wrap" aria-labelledby="corner-title" data-window>
+  <div class="intro">
+    <h2 id="corner-title">It waits in the corner</h2>
+    <p class="lede">
+      By the time you let go of the mouse, the capture is on your clipboard and saved as a PNG.
+      A preview slides into the corner in case you want more from it, and stays until you send it away.
+    </p>
+  </div>
+
+  <div class="stage" data-stage>
+    <div class="meadow" aria-hidden="true"><div class="sheep"></div></div>
+    <Window title="Flock chat" class="chat" data-drop data-chat>
+      <p class="message"><b>Ines</b>Which sheep got out?</p>
+      <div class="answer" data-answer><span>Drop a capture here</span></div>
+    </Window>
+    <div class="cards" data-stage-cards><Card picture={capture} alt="A sheep looking up from a green hill" /></div>
+    <div class="pointer" data-pointer data-overlay aria-hidden="true" hidden>
+      <svg width="20" height="28" viewBox="0 0 20 28"><path d="M1.5 1.5v20l4.8-4.5 3.2 7.6 3.6-1.5-3.2-7.4h6.6z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"></path></svg>
+      <kbd>Ctrl</kbd>
+    </div>
+  </div>
+
+  <div class="tries">
+    <div class="for-js">
+      <button class="try" type="button" data-try="hover"><Icon name="play" />Hover over it</button>
+      <p>Copy, save, pin, open the folder or delete. Copying puts the preview away.</p>
+    </div>
+    <div class="for-js">
+      <button class="try" type="button" data-try="flick"><Icon name="play" />Flick it at the edge</button>
+      <p>The preview goes. The saved file stays.</p>
+    </div>
+    <div class="for-js">
+      <button class="try" type="button" data-try="drop"><Icon name="play" />Hold Ctrl and drag it</button>
+      <p>The file goes along, into a chat, an email or a browser tab.</p>
+    </div>
+    <fieldset class="for-js">
+      <legend>Pick a corner</legend>
+      <div class="screen">
+        {corners.map(([value, name]) => <input type="radio" name="corner" value={value} aria-label={name} checked={value === 'bottom-left'} />)}
+      </div>
+    </fieldset>
+  </div>
+</section>
+
+<style>
+  .corner {
+    padding-block: clamp(72px, 9vw, 136px) clamp(80px, 9vw, 140px);
+  }
+
+  .intro {
+    display: grid;
+    gap: 20px 48px;
+    align-items: end;
+    margin-bottom: clamp(32px, 4vw, 56px);
+  }
+
+  .stage {
+    position: relative;
+    height: clamp(500px, 40vw, 600px);
+    overflow: hidden;
+    border-radius: 14px;
+    isolation: isolate;
+  }
+
+  .meadow {
+    z-index: -1;
+    background-position: 72% 82%;
+  }
+
+  .sheep {
+    left: 58%;
+    bottom: 6%;
+  }
+
+  .chat {
+    position: absolute;
+    top: 9%;
+    left: 46%;
+    width: 318px;
+    transition: box-shadow 0.15s;
+  }
+
+  .chat:global(.over) {
+    box-shadow:
+      0 0 0 3px var(--snap),
+      0 24px 60px rgb(11 17 32 / 0.35);
+  }
+
+  .chat :global(.message) {
+    font: 400 14px/20px var(--app);
+  }
+
+  .chat :global(.message b) {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-soft);
+  }
+
+  .chat :global(.message img) {
+    display: block;
+    width: 100%;
+    max-height: 170px;
+    margin-top: 6px;
+    object-fit: contain;
+    object-position: left;
+    border-radius: 6px;
+  }
+
+  .answer {
+    display: grid;
+    gap: 12px;
+    min-height: 240px;
+    margin-top: 12px;
+  }
+
+  .answer > span {
+    display: grid;
+    place-items: center;
+    border: 1.5px dashed #a9bfd2;
+    border-radius: 8px;
+    font: 400 13px/20px var(--app);
+    color: var(--ink-soft);
+  }
+
+  .pointer {
+    position: absolute;
+    /* Above the previews. */
+    z-index: 10000;
+    top: 0;
+    left: 0;
+    filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
+    pointer-events: none;
+  }
+
+  .pointer kbd {
+    position: absolute;
+    top: -24px;
+    left: 14px;
+    opacity: 0;
+  }
+
+  .pointer:global(.ctrl) kbd {
+    opacity: 1;
+  }
+
+  .tries {
+    display: grid;
+    gap: 28px 36px;
+    margin-top: 28px;
+  }
+
+  .tries p {
+    max-width: 24em;
+    margin-top: 10px;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0;
+    font-weight: 650;
+    line-height: 44px;
+  }
+
+  .screen {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    gap: 14px 0;
+    width: 104px;
+    padding: 7px;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+  }
+
+  .screen input {
+    appearance: none;
+    position: relative;
+    width: 26px;
+    height: 16px;
+    margin: 0;
+    border-radius: 3px;
+    background: var(--rule);
+    cursor: pointer;
+  }
+
+  .screen input::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+
+  .screen input:hover {
+    background: #a9bfd2;
+  }
+
+  .screen input:checked {
+    background: var(--ink);
+  }
+
+  @media (min-width: 900px) {
+    .intro {
+      grid-template-columns: 1.05fr 1fr;
+    }
+    .tries {
+      grid-template-columns: 1fr 1fr 1fr auto;
+    }
+  }
+
+  @media (min-width: 560px) and (max-width: 899px) {
+    .tries {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (max-width: 559px) {
+    .stage {
+      height: 610px;
+      margin-inline: calc(-1 * var(--gutter));
+      border-radius: 0;
+    }
+    .chat {
+      top: 20px;
+      right: 20px;
+      left: auto;
+      width: min(290px, calc(100% - 40px));
+    }
+  }
+</style>

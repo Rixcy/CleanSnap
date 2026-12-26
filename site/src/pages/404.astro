@@ -1,0 +1,51 @@
+---
+import Page from '../layouts/Page.astro';
+---
+
+<Page title="Page not found | CleanSnap" description="There is no page at this address." lost>
+  <main>
+    <div class="meadow" aria-hidden="true"><div class="sheep"></div></div>
+    <div class="wrap">
+      <h1>No page here</h1>
+      <p class="lede">There’s nothing at this address except a sheep.</p>
+      <a class="button" href="/">Go to the CleanSnap home page</a>
+    </div>
+  </main>
+</Page>
+
+<style>
+  main {
+    position: relative;
+    min-height: 100svh;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .meadow {
+    z-index: -1;
+  }
+
+  .sheep {
+    left: calc(50% + 120 * var(--px));
+    bottom: calc(96 * var(--px));
+  }
+
+  .wrap {
+    padding-block: 18vh 340px;
+  }
+
+  h1 {
+    font-size: clamp(54px, 9vw, 130px);
+  }
+
+  .lede {
+    margin: 24px 0 28px;
+    font-weight: 500;
+  }
+
+  @media (max-width: 720px) {
+    .sheep {
+      left: 52%;
+    }
+  }
+</style>
