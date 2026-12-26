@@ -22,6 +22,9 @@ export interface Capture {
 
 export const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 
+/** Matches for someone who has asked for less motion. */
+export const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
 /** The selection in whole screen pixels, so the readout and the saved picture always agree. */
 export function pixels(area: Area, scale: number): Area {
   const x = Math.round(area.x * scale);
@@ -79,4 +82,15 @@ export function say(text: string): void {
 export function moveFocus(element: HTMLElement): void {
   element.focus({ preventScroll: true });
   if (element.matches(':focus-visible')) element.scrollIntoView({ block: 'nearest' });
+}
+
+/**
+ * To call with the first move of a drag. Otherwise Chrome sees a scroll in a quick drag by finger, and spends the next tap
+ * on stopping that. Where a finger may scroll the page up and down, only a sideways drag is claimed.
+ */
+export function claim(element: HTMLElement, { pointerType }: PointerEvent, dx: number, dy: number): void {
+  if (pointerType !== 'touch' || (getComputedStyle(element).touchAction !== 'none' && Math.abs(dy) > Math.abs(dx))) return;
+  const done = new AbortController();
+  addEventListener('touchmove', (event) => event.cancelable && event.preventDefault(), { signal: done.signal, passive: false });
+  for (const type of ['touchend', 'touchcancel']) addEventListener(type, () => done.abort(), { signal: done.signal });
 }

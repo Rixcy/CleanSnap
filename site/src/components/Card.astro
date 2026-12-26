@@ -9,7 +9,7 @@ interface Props {
 const { picture, alt = '' } = Astro.props;
 ---
 
-<div class="card" role="group" aria-label="Capture preview">
+<div class="card" role="group" aria-label="Capture preview" tabindex="-1">
   <div class="face">
     <img src={picture?.src} width={picture?.width} height={picture?.height} alt={alt} draggable="false" />
     <span class="size">{picture && `${picture.width} × ${picture.height}`}</span>

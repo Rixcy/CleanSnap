@@ -1,4 +1,4 @@
-import { clamp, copy, say, type Capture, type Point } from './capture';
+import { calm, claim, clamp, copy, say, type Capture, type Point } from './capture';
 import { carry } from './carry';
 
 const LEAST = 0.2;
@@ -8,12 +8,22 @@ const GRIP = 60;
 
 const template = document.querySelector<HTMLTemplateElement>('[data-pin-template]')!;
 
+interface Opening {
+  /** The thumbnail it grows out of, in window coordinates. */
+  from: DOMRect;
+  /** Where it was dropped. Without this it opens in the middle. */
+  at?: Point;
+  /** For a closer look, a small capture opens at twice the size of its thumbnail. */
+  large?: boolean;
+}
+
 let front = 1;
 let scrolledAt = 0;
 addEventListener('scroll', () => (scrolledAt = performance.now()), { passive: true });
 
 /** A capture floating above everything else. It can be moved, zoomed, panned and faded. */
 export class Pin extends EventTarget {
+  private static readonly all = new Map<Capture, Pin>();
   fade = 1;
   private readonly view: HTMLElement;
   private readonly sheet: HTMLElement;
@@ -48,8 +58,12 @@ export class Pin extends EventTarget {
     this.watch.observe(box);
   }
 
-  /** Pins a capture at its real size, or smaller when it would fill the screen. */
-  static show(box: HTMLElement, capture: Capture, at: Point | undefined, refocus: () => void): Pin {
+  /** Opens a capture at its real size, or smaller when it would fill the screen. It has one pin at most, which comes forward. */
+  static show(box: HTMLElement, capture: Capture, refocus: () => void, { from, at, large }: Opening): void {
+    const pinned = Pin.all.get(capture);
+    if (pinned && !at) return pinned.focus();
+    pinned?.close();
+
     const element = document.importNode(template.content.firstElementChild!, true) as HTMLElement;
     const picture = new Image();
     picture.src = capture.url;
@@ -60,19 +74,21 @@ export class Pin extends EventTarget {
 
     const width = Math.max(40, capture.width / capture.scale);
     const height = Math.max(40, capture.height / capture.scale);
-    const fit = Math.min(1, (box.clientWidth * 0.72) / width, (box.clientHeight * 0.72) / height);
+    const most = large ? Math.max(1, (2 * from.width) / width) : 1;
+    const fit = clamp(Math.min(most, (box.clientWidth * 0.72) / width, (box.clientHeight * 0.72) / height), LEAST, MOST);
     const middle = { x: (box.clientWidth - width) / 2, y: (box.clientHeight - height) / 2 };
     const pin = new Pin(box, element, width, height, at ?? middle, refocus, capture);
+    Pin.all.set(capture, pin);
+    pin.addEventListener('close', () => Pin.all.delete(capture));
     if (at) {
-      pin.frame = Math.max(LEAST, fit);
+      pin.frame = fit;
       pin.paint();
     } else {
       pin.setZoom(fit);
+      pin.grow(from);
     }
     pin.tell(`${Math.round(pin.zoom * 100)}%`);
-    pin.raise();
-    element.focus({ preventScroll: true });
-    return pin;
+    pin.focus();
   }
 
   get zoom(): number {
@@ -134,6 +150,23 @@ export class Pin extends EventTarget {
 
   private raise(): void {
     this.element.style.zIndex = String(++front);
+  }
+
+  private focus(): void {
+    this.raise();
+    this.element.focus({ preventScroll: true });
+  }
+
+  /** Opens from the side its preview is on. */
+  private grow(from: DOMRect): void {
+    if (calm.matches) return;
+    const { x, y, width, height } = this.element.getBoundingClientRect();
+    const near = { x: clamp(from.x + from.width / 2 - x, 0, width), y: clamp(from.y + from.height / 2 - y, 0, height) };
+    this.element.style.transformOrigin = `${near.x}px ${near.y}px`;
+    this.element.animate([{ scale: clamp(from.width / width, 0.1, 1), opacity: 0 }, { opacity: 1, offset: 0.55 }, { scale: 1 }], {
+      duration: 220,
+      easing: 'cubic-bezier(0.33, 1, 0.68, 1)',
+    });
   }
 
   private tell(text: string): void {
@@ -215,9 +248,13 @@ export class Pin extends EventTarget {
 
   /** Drags the pin, or the picture inside it once that is zoomed. Two fingers pinch. */
   private press(down: PointerEvent): void {
+    const { element } = this;
     const button = (down.target as Element).closest<HTMLElement>('[data-do]');
     if (down.button !== 0 || (button && button.dataset.do !== 'carry')) return;
-    if (button) return this.capture && carry(this.capture, down);
+    if (button) {
+      claim(element, down, 0, 0);
+      return this.capture && void carry(this.capture, down);
+    }
     this.raise();
     if (down.timeStamp - this.pressedAt < 300 && !this.touches.size) {
       this.pressedAt = -Infinity;
@@ -229,11 +266,14 @@ export class Pin extends EventTarget {
     const done = new AbortController();
     const listen = { signal: done.signal };
     const panning = this.inner > 1.01 && !down.altKey;
+    let begun = false;
 
     addEventListener('pointermove', (event) => {
       if (event.pointerId !== down.pointerId) return;
       const now = { x: event.clientX, y: event.clientY };
       const before = this.touches.get(down.pointerId)!;
+      if (!begun) claim(element, event, now.x - before.x, now.y - before.y);
+      begun = true;
       const other = [...this.touches].find(([id]) => id !== down.pointerId)?.[1];
       if (other) {
         const ratio = Math.hypot(now.x - other.x, now.y - other.y) / Math.max(1, Math.hypot(before.x - other.x, before.y - other.y));
