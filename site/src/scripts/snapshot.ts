@@ -45,8 +45,8 @@ function embed(url: string): Promise<string> {
 async function readStyles(): Promise<string> {
   const sheets = [...document.styleSheets].filter(({ href }) => !href || ours(href));
   const css = sheets.flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)).join('\n');
-  const links = [...new Set(css.match(/url\((?!"?data:)[^)]+\)/g))];
-  const data = await Promise.all(links.map((link) => embed(link.slice(4, -1).replaceAll('"', ''))));
+  const links = [...new Set(css.match(/url\((?!["']?data:)[^)]+\)/g))];
+  const data = await Promise.all(links.map((link) => embed(link.slice(4, -1).replaceAll(/["']/g, ''))));
   return links.reduce((text, link, i) => text.replaceAll(link, `url("${data[i]}")`), css) + STILL;
 }
 

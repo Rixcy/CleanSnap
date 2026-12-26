@@ -48,8 +48,9 @@ test('still works on a page that a translator or an extension has added files to
   });
   await page.route('/', async (route) => {
     const answer = await route.fetch();
-    const extra =
-      '<link rel="stylesheet" href="https://extension.test/a.css"><style>.extra { background: url("https://extension.test/b.svg"); }</style>';
+    // The development server quotes this page's own files like the last one.
+    const extra = `<link rel="stylesheet" href="https://extension.test/a.css">
+      <style>.extra { background: url("https://extension.test/b.svg"); --own: url('/og.png'); }</style>`;
     const html = (await answer.text()).replace('</head>', `${extra}</head>`).replace('<main>', '<img class="extra" src="https://extension.test/a.svg"><main>');
     return route.fulfill({ response: answer, body: html });
   });
