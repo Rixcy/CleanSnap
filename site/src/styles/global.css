@@ -28,6 +28,9 @@
   --px: 2px;
   --vh: 1svh;
 
+  /* A mask of scattered pixels, thick at the bottom. */
+  --dissolve: url('../assets/dissolve.png') bottom / 16px 80px repeat-x;
+
   --gutter: clamp(20px, 5vw, 72px);
   --glide: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -208,6 +211,26 @@ input {
   inset: 0;
   background: #2b84de url('../assets/meadow.png') center bottom / calc(1280 * var(--px)) auto no-repeat;
   image-rendering: pixelated;
+}
+
+/* A drawing behind a whole section. Its top breaks up into the white above it. */
+.scene {
+  position: absolute;
+  /* It starts under the white, or a thin line shows on a screen at 125% or 150%. */
+  inset: 1px 0 0;
+  z-index: -1;
+  image-rendering: pixelated;
+}
+
+.scene::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0 auto;
+  height: 80px;
+  scale: 1 -1;
+  background: var(--cloud);
+  -webkit-mask: var(--dissolve);
+  mask: var(--dissolve);
 }
 
 /* One strip: grazing, chewing, looking up, two steps of a walk, asleep. */

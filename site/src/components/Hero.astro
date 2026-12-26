@@ -59,6 +59,7 @@ const { release } = Astro.props;
   }
 
   .meadow {
+    bottom: 1px;
     z-index: -1;
   }
 
@@ -150,15 +151,15 @@ const { release } = Astro.props;
     }
   }
 
-  /* The grass breaks up into the white of the next section. */
+  /* The grass breaks up into the white of the next section, the way .scene does at its top. */
   .hero::after {
     content: '';
     position: absolute;
-    inset: auto 0 0;
+    inset: auto 0 -2px;
     height: 80px;
     background: var(--cloud);
-    -webkit-mask: url('../assets/dissolve.png') bottom / 16px 80px repeat-x;
-    mask: url('../assets/dissolve.png') bottom / 16px 80px repeat-x;
+    -webkit-mask: var(--dissolve);
+    mask: var(--dissolve);
     image-rendering: pixelated;
     pointer-events: none;
   }

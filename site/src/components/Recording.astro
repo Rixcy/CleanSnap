@@ -28,22 +28,7 @@
   }
 
   .scene {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
     background: #2a2a5e url('../assets/dusk.png') center bottom / calc(1280 * var(--px)) auto no-repeat;
-    image-rendering: pixelated;
-  }
-
-  .scene::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 80px;
-    scale: 1 -1;
-    background: var(--cloud);
-    -webkit-mask: url('../assets/dissolve.png') bottom / 16px 80px repeat-x;
-    mask: url('../assets/dissolve.png') bottom / 16px 80px repeat-x;
   }
 
   .wrap {
