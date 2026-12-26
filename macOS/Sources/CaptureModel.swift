@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 enum DragAction: Equatable {
     case none
@@ -109,7 +112,8 @@ enum Storage {
             do {
                 try data.write(to: url, options: .withoutOverwriting)
                 return url
-            } catch CocoaError.fileWriteFileExists {
+            } catch let error as NSError
+                where error.domain == NSCocoaErrorDomain && error.code == NSFileWriteFileExistsError {
                 index += 1
             }
         }

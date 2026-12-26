@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 for scale in [1.0, 1.5, 2.0] {
     var s = Selection(size: CGSize(width: 800, height: 600),
