@@ -387,12 +387,19 @@ test('the corner demos do what their buttons say', async ({ page }) => {
   await expect(stage.locator('.card')).toHaveCount(0);
   await expect(stage.locator('.card')).toHaveCount(1);
 
-  await page.getByRole('radio', { name: 'Top left' }).check();
-  await expect(async () => {
+  const corner = page.getByRole('radio', { name: 'Top left' });
+  const sitsThere = async () => {
     const [card, area] = [await stage.locator('.card').boundingBox(), await stage.boundingBox()];
     expect(card!.x - area!.x).toBeCloseTo(22, 0);
     expect(card!.y - area!.y).toBeCloseTo(22, 0);
-  }).toPass();
+  };
+  await corner.check();
+  await expect(sitsThere).toPass();
+  // The browser remembers what was ticked, and the preview has to agree with it.
+  await page.goto('/nothing-here');
+  await page.goBack();
+  await expect(corner).toBeChecked();
+  await expect(sitsThere).toPass({ timeout: 2000 });
 });
 
 test('the drag demo still lands when the page scrolls on the way', async ({ page }) => {
