@@ -32,11 +32,15 @@ export function cornerStage(live: Stack): void {
   });
   stack.adopt(first, sample);
 
-  find('fieldset').addEventListener('change', (event) => {
-    const corner = (event.target as HTMLInputElement).value as Corner;
+  const corners = find('fieldset');
+  const settle = () => {
+    const corner = find<HTMLInputElement>(':checked', corners).value as Corner;
     stack.move(corner);
     live.move(corner);
-  });
+  };
+  corners.addEventListener('change', settle);
+  // Someone who comes back to the page still has their corner ticked, and Chrome only ticks it after this script has run.
+  addEventListener('pageshow', settle);
 
   let reply = 0;
   /** What the chat shows. Its picture is freed once nothing holds the capture. */
