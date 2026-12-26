@@ -1,16 +1,33 @@
+using System.IO;
 using System.Windows.Media.Imaging;
 
 namespace CleanSnap.Models;
 
 public sealed class CaptureResult
 {
+    private readonly Lazy<byte[]> _png;
+
+    public CaptureResult() => _png = new(EncodePng);
+
     public required BitmapSource Image { get; init; }
     public int PixelWidth { get; init; }
     public int PixelHeight { get; init; }
     public DateTime CapturedAt { get; init; } = DateTime.Now;
     public string? SavedFilePath { get; set; }
 
+    /// <summary>The image as PNG. Encoded once, because a full screen takes a few hundred milliseconds.</summary>
+    public byte[] Png => _png.Value;
+
     public string DimensionsText => $"{PixelWidth} × {PixelHeight}";
+
+    private byte[] EncodePng()
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(Image));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
+    }
 }
 
 public sealed class VirtualScreenSnapshot

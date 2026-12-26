@@ -167,6 +167,7 @@ CleanSnap/
 │   ├── AppSettings.cs                # Persistent JSON preferences (%APPDATA%\CleanSnap)
 │   └── CaptureResult.cs              # Virtual desktop snapshot & cropped capture models
 ├── Services/
+│   ├── DispatcherThread.cs           # Own threads for the keyboard hook and for saving and copying
 │   ├── GlobalHotkeyHook.cs           # WH_KEYBOARD_LL hook with Win-key mask & recorder
 │   ├── NativeMethods.cs              # Win32 P/Invoke declarations
 │   ├── OverlayManager.cs             # 4-corner Quick Access stack & pinned window manager

@@ -10,11 +10,35 @@ namespace CleanSnap.Services;
 
 public static class ScreenshotStorageService
 {
-    public static string SaveToConfiguredFolder(CaptureResult capture, AppSettings settings)
+    // Encoding and copying a full screen can take most of a second. One thread does both, so the UI
+    // stays free, files get distinct names and the newest copy is the one left on the clipboard.
+    private static readonly Lazy<DispatcherThread> Worker = new(() => new DispatcherThread("Save and copy"));
+
+    /// <summary>Finishes pending saves and copies. Call once, when the app exits.</summary>
+    internal static void Shutdown()
+    {
+        if (Worker.IsValueCreated) Worker.Value.Dispose();
+    }
+
+    /// <summary>Starts saving and returns at once. The result is false if the file could not be written.</summary>
+    public static Task<bool> SaveInBackground(CaptureResult capture, AppSettings settings) => Worker.Value.Run(() =>
+    {
+        try
+        {
+            SaveToConfiguredFolder(capture, settings);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    });
+
+    private static string SaveToConfiguredFolder(CaptureResult capture, AppSettings settings)
     {
         string ext = settings.ImageFormat.Equals("JPEG", StringComparison.OrdinalIgnoreCase) ? "jpg" : "png";
         string path = NewCapturePath(settings, capture.CapturedAt, ext);
-        SaveBitmapToFile(capture.Image, path, ext == "jpg" ? "JPEG" : "PNG");
+        WriteImage(capture, path, jpeg: ext == "jpg");
         capture.SavedFilePath = path;
         return path;
     }
@@ -36,7 +60,11 @@ public static class ScreenshotStorageService
         return path;
     }
 
-    public static string EnsureFileOnDisk(CaptureResult capture, AppSettings settings)
+    /// <summary>Returns the capture's file, waiting for a save that is still running.</summary>
+    public static string EnsureFileOnDisk(CaptureResult capture, AppSettings settings) =>
+        Worker.Value.Wait(() => FindOrWriteFile(capture, settings));
+
+    private static string FindOrWriteFile(CaptureResult capture, AppSettings settings)
     {
         if (!string.IsNullOrWhiteSpace(capture.SavedFilePath) && File.Exists(capture.SavedFilePath))
             return capture.SavedFilePath;
@@ -47,7 +75,7 @@ public static class ScreenshotStorageService
         string tempDir = Path.Combine(Path.GetTempPath(), "CleanSnap");
         Directory.CreateDirectory(tempDir);
         string tempPath = Path.Combine(tempDir, $"CleanSnap {capture.CapturedAt:yyyy-MM-dd HH.mm.ss.fff}.png");
-        SaveBitmapToFile(capture.Image, tempPath, "PNG");
+        WriteImage(capture, tempPath, jpeg: false);
         capture.SavedFilePath = tempPath;
         return tempPath;
     }
@@ -70,76 +98,75 @@ public static class ScreenshotStorageService
 
         if (dialog.ShowDialog(owner) == true)
         {
-            string format = Path.GetExtension(dialog.FileName).Equals(".jpg", StringComparison.OrdinalIgnoreCase)
-                || Path.GetExtension(dialog.FileName).Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
-                ? "JPEG"
-                : "PNG";
-
-            SaveBitmapToFile(capture.Image, dialog.FileName, format);
-            capture.SavedFilePath = dialog.FileName;
+            bool jpeg = Path.GetExtension(dialog.FileName).ToLowerInvariant() is ".jpg" or ".jpeg";
+            Worker.Value.Wait(() =>
+            {
+                WriteImage(capture, dialog.FileName, jpeg);
+                capture.SavedFilePath = dialog.FileName;
+            });
             return dialog.FileName;
         }
 
         return null;
     }
 
-    public static void SaveBitmapToFile(BitmapSource image, string filePath, string format)
+    private static void WriteImage(CaptureResult capture, string filePath, bool jpeg)
     {
         string? dir = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
-        BitmapEncoder encoder = format.Equals("JPEG", StringComparison.OrdinalIgnoreCase)
-            ? new JpegBitmapEncoder { QualityLevel = 92 }
-            : new PngBitmapEncoder();
+        if (!jpeg)
+        {
+            File.WriteAllBytes(filePath, capture.Png);
+            return;
+        }
 
-        encoder.Frames.Add(BitmapFrame.Create(image));
+        var encoder = new JpegBitmapEncoder { QualityLevel = 92 };
+        encoder.Frames.Add(BitmapFrame.Create(capture.Image));
         using var fs = new FileStream(filePath, FileMode.Create, FileAccess.Write);
         encoder.Save(fs);
     }
 
-    private static WeakReference<BitmapSource>? _copiedImage;
-    private static uint _copySequence;
+    private sealed record CopiedImage(WeakReference<BitmapSource> Image, uint ClipboardSequence);
 
-    public static BitmapSource? GetCurrentCopiedImage()
-    {
-        if (_copySequence == 0 || _copySequence != NativeMethods.GetClipboardSequenceNumber())
-            return null;
+    // Written by the worker and read by the keyboard hook, so both values change together.
+    private static volatile CopiedImage? _copied;
 
-        return _copiedImage is not null && _copiedImage.TryGetTarget(out var image) ? image : null;
-    }
+    public static BitmapSource? GetCurrentCopiedImage() =>
+        _copied is { } copied && copied.ClipboardSequence == NativeMethods.GetClipboardSequenceNumber()
+            && copied.Image.TryGetTarget(out var image) ? image : null;
 
-    internal static System.Windows.DataObject CreateImageDataObject(BitmapSource image)
+    private static System.Windows.DataObject CreateImageDataObject(CaptureResult capture)
     {
         var data = new System.Windows.DataObject();
-        data.SetImage(image);
+        data.SetImage(capture.Image);
 
         // Also include PNG bytes so apps like Slack/Discord/Figma receive crisp lossless PNG
-        var pngStream = new MemoryStream();
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(image));
-        encoder.Save(pngStream);
-        pngStream.Position = 0;
-        data.SetData("PNG", pngStream, false);
+        data.SetData("PNG", new MemoryStream(capture.Png), false);
 
         return data;
     }
 
-    public static void CopyImageToClipboard(BitmapSource image)
+    /// <summary>Starts copying and returns at once. The result is false if the clipboard stayed locked.</summary>
+    public static Task<bool> CopyImageInBackground(CaptureResult capture) =>
+        Worker.Value.Run(() => CopyImageToClipboard(capture));
+
+    private static bool CopyImageToClipboard(CaptureResult capture)
     {
         try
         {
-            var data = CreateImageDataObject(image);
+            var data = CreateImageDataObject(capture);
             System.Windows.Clipboard.SetDataObject(data, true);
         }
         catch
         {
             // Clipboard can occasionally be locked by another process; retry once
-            try { System.Windows.Clipboard.SetImage(image); } catch { return; }
+            try { System.Windows.Clipboard.SetImage(capture.Image); } catch { return false; }
         }
 
-        _copySequence = NativeMethods.GetClipboardSequenceNumber();
-        _copiedImage = new WeakReference<BitmapSource>(image);
+        _copied = new CopiedImage(new WeakReference<BitmapSource>(capture.Image), NativeMethods.GetClipboardSequenceNumber());
+        return true;
     }
 
     public static void CopyFileToClipboard(string filePath)
@@ -206,6 +233,10 @@ public static class ScreenshotStorageService
         catch { }
     }
 
+    /// <summary>Deletes the capture's file, after any save that is still running.</summary>
+    public static Task DeleteInBackground(CaptureResult capture) =>
+        Worker.Value.Run(() => TryDeleteFile(capture.SavedFilePath));
+
     public static bool TryDeleteFile(string? filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
@@ -227,7 +258,7 @@ public static class ScreenshotStorageService
         AppSettings settings)
     {
         string path = EnsureFileOnDisk(capture, settings);
-        var data = CreateImageDataObject(capture.Image);
+        var data = CreateImageDataObject(capture);
         data.SetFileDropList(new StringCollection { path });
         return System.Windows.DragDrop.DoDragDrop(source, data, System.Windows.DragDropEffects.Copy);
     }
