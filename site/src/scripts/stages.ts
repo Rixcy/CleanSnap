@@ -9,7 +9,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The desktop with a preview in its corner. */
-export function cornerStage(live: Stack, tray: HTMLElement): void {
+export function cornerStage(live: Stack): void {
   const stage = find('[data-stage]');
   const box = find('[data-stage-cards]', stage);
   const chat = find('[data-chat]', stage);
@@ -40,7 +40,6 @@ export function cornerStage(live: Stack, tray: HTMLElement): void {
     const corner = (event.target as HTMLInputElement).value as Corner;
     stack.move(corner);
     live.move(corner);
-    tray.classList.toggle('left', corner === 'bottom-right');
   });
 
   let reply = 0;

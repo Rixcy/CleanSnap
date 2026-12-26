@@ -119,13 +119,13 @@ test('a preview can be flicked away, dragged out as a pin, or dropped into the c
   await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });
   await expect(preview(page)).toBeVisible();
   const first = await box();
-  await drag(page, first, { x: first.x - 90, y: first.y });
+  await drag(page, first, { x: first.x + 90, y: first.y });
   await expect(preview(page)).toHaveCount(0);
 
   await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });
   await expect(preview(page)).toBeVisible();
   const second = await box();
-  await drag(page, second, { x: second.x + 400, y: second.y - 200 });
+  await drag(page, second, { x: second.x - 400, y: second.y - 200 });
   const pin = page.getByRole('group', { name: 'Pinned capture' });
   await expect(pin).toBeFocused();
   await expect(pin.getByRole('img')).toHaveAccessibleName('Your pinned capture, 300 by 200 pixels');
@@ -136,6 +136,8 @@ test('a preview can be flicked away, dragged out as a pin, or dropped into the c
   await expect(preview(page)).toBeVisible();
   const chat = page.locator('[data-chat]');
   await chat.scrollIntoViewIfNeeded();
+  // The preview moves up to make room for this button.
+  await expect(page.locator('[data-tray]')).toBeVisible();
   const [third, target] = [await box(), (await chat.boundingBox())!];
   await page.keyboard.down('Control');
   await drag(page, third, { x: target.x + 150, y: target.y + 200 });
@@ -166,12 +168,31 @@ test('the corner demos do what their buttons say', async ({ page }) => {
   await expect(stage.locator('.card')).toHaveCount(0);
   await expect(stage.locator('.card')).toHaveCount(1);
 
-  await page.getByRole('radio', { name: 'Top right' }).check();
+  await page.getByRole('radio', { name: 'Top left' }).check();
   await expect(async () => {
     const [card, area] = [await stage.locator('.card').boundingBox(), await stage.boundingBox()];
-    expect(area!.x + area!.width - card!.x - card!.width).toBeCloseTo(22, 0);
+    expect(card!.x - area!.x).toBeCloseTo(22, 0);
     expect(card!.y - area!.y).toBeCloseTo(22, 0);
   }).toPass();
+});
+
+test('a preview never covers the download button or the floating Capture button', async ({ page }) => {
+  const card = preview(page);
+  const covers = async (selector: string) => {
+    const [one, two] = [(await card.boundingBox())!, (await page.locator(selector).first().boundingBox())!];
+    return one.x < two.x + two.width && two.x < one.x + one.width && one.y < two.y + two.height && two.y < one.y + one.height;
+  };
+  // 1080p at 150% and 125%, and a 768p laptop, with the browser's own bars taken off.
+  for (const [width, height] of [[1280, 593], [1536, 730], [1366, 650]]) {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await drag(page, { x: width - 400, y: 100 }, { x: width - 60, y: height - 60 });
+    await expect(card).toBeVisible();
+    expect(await covers('[data-download]'), `at ${width} × ${height}`).toBe(false);
+  }
+  await page.evaluate(() => scrollTo(0, 1600));
+  await expect(page.locator('[data-tray]')).toBeVisible();
+  await expect.poll(() => covers('[data-tray]')).toBe(false);
 });
 
 test('the pinned design zooms and fades', async ({ page }) => {

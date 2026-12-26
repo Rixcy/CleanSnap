@@ -58,9 +58,12 @@ document.querySelectorAll<HTMLElement>('[data-capture]').forEach((button) =>
   button.addEventListener('click', ({ detail }) => void take({ by: detail ? 'button' : 'keys' }, button)),
 );
 
-new IntersectionObserver(([entry]) => (tray.hidden = entry.isIntersecting)).observe(document.querySelector('[data-hero] [data-capture]')!);
+new IntersectionObserver(([entry]) => {
+  tray.hidden = entry.isIntersecting;
+  live.rise(tray.hidden ? 0 : tray.offsetHeight + 14);
+}).observe(document.querySelector('[data-hero] [data-capture]')!);
 
-cornerStage(live, tray);
+cornerStage(live);
 pinStage();
 windowStage(keep, fail);
 downloads();

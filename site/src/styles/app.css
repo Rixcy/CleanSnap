@@ -319,9 +319,7 @@
 }
 
 html:not(.js) .card {
-  top: auto;
-  bottom: 22px;
-  left: 22px;
+  inset: auto 22px 22px auto;
 }
 
 html:not(.js) .face .actions {
@@ -613,11 +611,6 @@ html:not(.js) .face .actions {
 
 .tray:hover {
   background: #1e293b;
-}
-
-.tray.left {
-  right: auto;
-  left: 20px;
 }
 
 .ghost {

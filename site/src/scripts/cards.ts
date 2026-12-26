@@ -15,7 +15,8 @@ const template = document.querySelector<HTMLTemplateElement>('[data-card-templat
 /** The corner of a screen where previews pile up, newest nearest the corner. */
 export class Stack {
   readonly cards: Card[] = [];
-  private corner: Corner = 'bottom-left';
+  private corner: Corner = 'bottom-right';
+  private floor = 0;
 
   constructor(
     readonly box: HTMLElement,
@@ -61,10 +62,16 @@ export class Stack {
     this.arrange();
   }
 
+  /** Leaves this much room at the bottom right, where the Capture button floats. */
+  rise(floor: number): void {
+    this.floor = floor;
+    this.arrange();
+  }
+
   private arrange(animate = true): void {
     const { clientWidth: width, clientHeight: height } = this.box;
     const margin = width < 600 ? 14 : 22;
-    let edge = margin;
+    let edge = margin + (this.corner === 'bottom-right' ? this.floor : 0);
     for (const { element, dock } of this.cards) {
       const x = this.right ? width - margin - element.offsetWidth : margin;
       dock({ x, y: this.corner.startsWith('top') ? edge : height - edge - element.offsetHeight }, animate);
