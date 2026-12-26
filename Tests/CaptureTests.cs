@@ -1,4 +1,7 @@
+using System.IO;
 using System.Windows;
+using Windows.Media.Editing;
+using Windows.Storage;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CleanSnap.Models;
@@ -33,6 +36,44 @@ ExpectPixels(ScreenCaptureService.CropRegion(snapshot, region), pixels[4..16]);
 // Solid colors and images already spanning the full range need no correction.
 ExpectPixels(ScreenCaptureService.CropRegion(snapshot, new Int32Rect(2, 0, 1, 1), true), pixels[8..12]);
 ExpectPixels(ScreenCaptureService.CropRegion(snapshot, new Int32Rect(0, 0, 5, 1), true), pixels);
+
+await VerifyRecordingAsync();
+
+static async Task VerifyRecordingAsync()
+{
+    string file = Path.Combine(Path.GetTempPath(), $"CleanSnap-test-{Guid.NewGuid():N}.mp4");
+    try
+    {
+        int frames = 0;
+        using var stop = new CancellationTokenSource();
+        var layout = new RecordingLayout(new System.Drawing.Size(319, 179));
+        using (var stream = File.Open(file, FileMode.CreateNew, FileAccess.ReadWrite))
+        {
+            bool saved = await VideoRecorder.EncodeAsync(stream, layout, _ =>
+            {
+                if (++frames == 13) stop.Cancel();
+                var pixels = new byte[319 * 179 * 4];
+                for (int i = 0; i < pixels.Length; i += 4)
+                {
+                    pixels[i] = (byte)(frames * 12);
+                    pixels[i + 3] = 255;
+                }
+                return Task.FromResult(pixels);
+            }, stop.Token).WaitAsync(TimeSpan.FromSeconds(20));
+            if (!saved || frames < 13) throw new Exception("Recording stopped before the stop request.");
+        }
+
+        var clip = await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(file));
+        var video = clip.GetVideoEncodingProperties();
+        if (video.Width != 320 || video.Height != 180 || clip.OriginalDuration.TotalSeconds < 0.3)
+            throw new Exception("The saved MP4 has incorrect dimensions or duration.");
+        Console.WriteLine("Reopened a finalized 320 × 180 MP4 after stopping the encoder.");
+    }
+    finally
+    {
+        File.Delete(file);
+    }
+}
 
 static void ExpectPixels(CaptureResult capture, byte[] expected)
 {

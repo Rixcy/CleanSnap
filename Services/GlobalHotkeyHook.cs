@@ -15,20 +15,13 @@ public sealed class GlobalHotkeyHook : IDisposable
     private readonly NativeMethods.LowLevelKeyboardProc _proc;
     private IntPtr _hookId = IntPtr.Zero;
     private bool _disposed;
-    private bool _hotkeyHeld;
-    private bool _swallowedTriggerDown;
+    private readonly CaptureKeys _keys = new();
 
     // Track modifiers directly from LL hook events (faster & more reliable than GetAsyncKeyState alone)
     private bool _lWinDown, _rWinDown;
     private bool _lShiftDown, _rShiftDown;
     private bool _lCtrlDown, _rCtrlDown;
     private bool _lAltDown, _rAltDown;
-
-    private bool _needWin = true;
-    private bool _needCtrl;
-    private bool _needAlt;
-    private bool _needShift = true;
-    private int _targetVk = 0x53; // 'S'
 
     public bool IsPaused { get; set; }
     public bool IsInstalled => _hookId != IntPtr.Zero;
@@ -40,7 +33,7 @@ public sealed class GlobalHotkeyHook : IDisposable
     /// </summary>
     public Func<int, bool, bool, bool, bool, bool>? KeyRecorderCallback { get; set; }
 
-    public event Action? HotkeyPressed;
+    public event Action<bool>? HotkeyPressed;
 
     public GlobalHotkeyHook()
     {
@@ -49,12 +42,8 @@ public sealed class GlobalHotkeyHook : IDisposable
 
     public void Configure(AppSettings settings)
     {
-        _needWin = settings.HotkeyWin;
-        _needCtrl = settings.HotkeyCtrl;
-        _needAlt = settings.HotkeyAlt;
-        _needShift = settings.HotkeyShift;
-        _targetVk = settings.HotkeyVirtualKey;
-        _hotkeyHeld = false;
+        _keys.Screenshot = new CaptureShortcut(settings.HotkeyVirtualKey, settings.HotkeyWin,
+            settings.HotkeyCtrl, settings.HotkeyAlt, settings.HotkeyShift);
     }
 
     public bool Install()
@@ -85,6 +74,8 @@ public sealed class GlobalHotkeyHook : IDisposable
 
                 UpdateTrackedModifier(vk, isKeyDown, isKeyUp);
 
+                if (_keys.ConsumeHeld(vk, isKeyUp)) return (IntPtr)1;
+
                 var recorder = KeyRecorderCallback;
                 if (recorder is not null)
                 {
@@ -99,39 +90,15 @@ public sealed class GlobalHotkeyHook : IDisposable
                     return NativeMethods.CallNextHookEx(_hookId, nCode, wParam, lParam);
                 }
 
-                if (!IsPaused)
+                if (!IsPaused && isKeyDown && (vk == _keys.Screenshot.Key || vk == CaptureShortcut.Record.Key))
                 {
-                    if (isKeyUp)
+                    var (win, ctrl, alt, shift) = GetCurrentModifiers();
+                    var keys = new CaptureShortcut(vk, win, ctrl, alt, shift);
+                    if (_keys.TryPress(keys))
                     {
-                        if (vk == _targetVk)
-                        {
-                            _hotkeyHeld = false;
-                            if (_swallowedTriggerDown)
-                            {
-                                _swallowedTriggerDown = false;
-                                return (IntPtr)1;
-                            }
-                        }
-                    }
-                    else if (isKeyDown)
-                    {
-                        if (vk == _targetVk && ModifiersMatch())
-                        {
-                            if (!_hotkeyHeld)
-                            {
-                                _hotkeyHeld = true;
-                                _swallowedTriggerDown = true;
-
-                                // Prevent Start Menu from popping up when Win key is released
-                                if (_needWin)
-                                    NativeMethods.SendWinMaskKey();
-
-                                HotkeyPressed?.Invoke();
-                            }
-
-                            // Swallow the trigger key so Windows Snipping Tool does not activate
-                            return (IntPtr)1;
-                        }
+                        if (win) NativeMethods.SendWinMaskKey();
+                        HotkeyPressed?.Invoke(keys == CaptureShortcut.Record);
+                        return (IntPtr)1;
                     }
                 }
             }
@@ -170,15 +137,6 @@ public sealed class GlobalHotkeyHook : IDisposable
         bool altDown = _lAltDown || _rAltDown || IsKeyDown(NativeMethods.VK_MENU) || IsKeyDown(NativeMethods.VK_LMENU) || IsKeyDown(NativeMethods.VK_RMENU);
         bool shiftDown = _lShiftDown || _rShiftDown || IsKeyDown(NativeMethods.VK_SHIFT) || IsKeyDown(NativeMethods.VK_LSHIFT) || IsKeyDown(NativeMethods.VK_RSHIFT);
         return (winDown, ctrlDown, altDown, shiftDown);
-    }
-
-    private bool ModifiersMatch()
-    {
-        var (winDown, ctrlDown, altDown, shiftDown) = GetCurrentModifiers();
-        return winDown == _needWin
-            && ctrlDown == _needCtrl
-            && altDown == _needAlt
-            && shiftDown == _needShift;
     }
 
     private static bool IsKeyDown(int vk) => (NativeMethods.GetAsyncKeyState(vk) & 0x8000) != 0;

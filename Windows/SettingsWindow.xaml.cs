@@ -113,11 +113,10 @@ public partial class SettingsWindow : Window
             return true;
         }
 
-        bool isFunctionOrPrtSc = vk == 0x2C || (vk >= 0x70 && vk <= 0x87);
-        if (!win && !ctrl && !alt && !shift && !isFunctionOrPrtSc)
+        var shortcut = new CaptureShortcut(vk, win, ctrl, alt, shift);
+        if (shortcut.ScreenshotError is { } error)
         {
-            Dispatcher.BeginInvoke(() =>
-                HotkeyHintText.Text = "Include at least one modifier (Win/Ctrl/Alt/Shift) or use a Function/PrtSc key");
+            Dispatcher.BeginInvoke(() => HotkeyHintText.Text = error);
             return true;
         }
 
@@ -140,7 +139,7 @@ public partial class SettingsWindow : Window
         _hotkeyHook.KeyRecorderCallback = null;
         _hotkeyHook.IsPaused = false;
         RecordHotkeyButton.Content = "Change...";
-        HotkeyHintText.Text = "Global capture hotkey active across all apps";
+        HotkeyHintText.Text = "Record video with Win + Shift + 5";
     }
 
     private void ResetHotkeyButton_Click(object sender, RoutedEventArgs e)
@@ -152,7 +151,7 @@ public partial class SettingsWindow : Window
         _pendingShift = true;
         _pendingVk = 0x53; // 'S'
         UpdateHotkeyPreview();
-        HotkeyHintText.Text = "Intercepts Win + Shift + S globally before Snipping Tool";
+        HotkeyHintText.Text = "Record video with Win + Shift + 5";
     }
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -183,22 +182,7 @@ public partial class SettingsWindow : Window
         int vk = KeyInterop.VirtualKeyFromKey(key);
         if (vk <= 0) return;
 
-        // Require at least one modifier unless PrintScreen or F1-F12 is chosen
-        bool isFunctionOrPrtSc = vk == 0x2C || (vk >= 0x70 && vk <= 0x87);
-        if (!winDown && !ctrlDown && !altDown && !shiftDown && !isFunctionOrPrtSc)
-        {
-            HotkeyHintText.Text = "Include at least one modifier (Win/Ctrl/Alt/Shift) or use a Function/PrtSc key";
-            return;
-        }
-
-        _pendingWin = winDown;
-        _pendingCtrl = ctrlDown;
-        _pendingAlt = altDown;
-        _pendingShift = shiftDown;
-        _pendingVk = vk;
-
-        UpdateHotkeyPreview();
-        StopRecording();
+        OnHookKeyRecorded(vk, winDown, ctrlDown, altDown, shiftDown);
     }
 
     private static bool IsDown(int vk) => (NativeMethods.GetAsyncKeyState(vk) & 0x8000) != 0;

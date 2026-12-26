@@ -68,6 +68,22 @@ public static class TrayIconFactory
         using var dotBrush = new SolidBrush(Color.FromArgb(255, 56, 189, 248));
         g.FillEllipse(dotBrush, 13, 13, 6, 6);
 
+        return CopyIcon(bmp);
+    }
+
+    public static Icon CreateRecordingIcon()
+    {
+        using var bmp = new Bitmap(32, 32);
+        using var graphics = Graphics.FromImage(bmp);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.FillEllipse(Brushes.White, 1, 1, 30, 30);
+        graphics.FillEllipse(Brushes.Crimson, 3, 3, 26, 26);
+        graphics.FillRectangle(Brushes.White, 10, 10, 12, 12);
+        return CopyIcon(bmp);
+    }
+
+    private static Icon CopyIcon(Bitmap bmp)
+    {
         IntPtr hIcon = bmp.GetHicon();
         try
         {

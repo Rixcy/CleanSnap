@@ -110,7 +110,7 @@
         </StackPanel>
 
         <!-- Hotkey Section -->
-        <TextBlock Text="CAPTURE SHORTCUT" Style="{StaticResource SectionHeader}"/>
+        <TextBlock Text="SCREENSHOT SHORTCUT" Style="{StaticResource SectionHeader}"/>
         <Border Background="#FF1E293B" BorderBrush="#FF334155" BorderThickness="1" CornerRadius="8" Padding="12">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -126,7 +126,7 @@
                                FontWeight="SemiBold"
                                Foreground="White"/>
                     <TextBlock x:Name="HotkeyHintText"
-                               Text="Intercepts Win + Shift + S globally before Snipping Tool"
+                               Text="Record video with Win + Shift + 5"
                                FontSize="11.5"
                                Foreground="#94A3B8"
                                Margin="0,2,0,0"/>

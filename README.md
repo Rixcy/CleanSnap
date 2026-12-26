@@ -9,8 +9,9 @@
 [![Latest Release](https://img.shields.io/github/v/release/Rixcy/CleanSnap?style=for-the-badge&color=0284C7&label=Download)](https://github.com/Rixcy/CleanSnap/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge)](LICENSE)
 
-**A fast, lightweight, native Windows screenshot tool inspired by CleanShot X.**  
-Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magnifier loupe, a Quick Access overlay in any screen corner with swipe-to-dismiss, drag-to-pin zoomable floating windows, and zero external NuGet dependencies.
+**A fast, lightweight, native Windows screenshot and recording tool inspired by CleanShot X.**
+
+Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magnifier loupe, a Quick Access overlay in any screen corner with swipe-to-dismiss, drag-to-pin zoomable floating windows, and local MP4 video capture.
 
 </div>
 
@@ -26,6 +27,12 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 - **Crosshair & alignment guidelines** — full-screen dual-contrast aiming crosshairs, edge-extension alignment guides, subtle rule-of-thirds grid, and a live physical pixel dimension pill (`W × H`).
 - **8× pixel magnifier loupe** — crisp nearest-neighbor pixel grid centered on the cursor with live cursor coordinates and `#RRGGBB` hex readout (press `C` while aiming to copy the hex color).
 - **Optional color correction** — turn on **Auto-correct colors and contrast in captures** under **Settings → Capture & Quick Access** to reduce color casts and faded contrast in the selected region. Saves, clipboard copies, previews, and pins use the same corrected image. The magnifier and hex picker always show the original screen colors.
+
+### Screen recording and window capture
+- Press **Win + Shift + 5** or choose **Record Region** in the tray. Drag and release to start. Press the shortcut again or click the red tray icon to stop and save. Quitting from the tray finishes the file first.
+- For a screenshot or video, **tap Space** before or during a drag. Hover to highlight a window and click to capture it. Space returns to region mode. Windows captures the window itself, even where other windows cover it. A recording follows a moving window and ends if it closes or changes size.
+- Recordings include the cursor and save as silent H.264 MP4 files in your configured captures folder, even when screenshot auto-save is off. Very small or odd dimensions get black padding without capturing outside the selection.
+- Recording uses Windows media support. The recording shortcut is reserved. If you previously assigned it to screenshots, the screenshot shortcut returns to Win + Shift + S.
 
 ### Quick Access Overlay
 - **Pick any corner** — dock previews in **Bottom-Left**, **Bottom-Right**, **Top-Left**, or **Top-Right** from Settings or the system tray menu, stacking up to 4 recent captures cleanly.
@@ -54,7 +61,9 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 | Context | Action | Shortcut / Gesture |
 |---|---|---|
 | **Global** | Start region capture | `Win + Shift + S` *(customizable)* or left-click tray icon |
-| **Region Capture** | Reposition selection while dragging | Hold `Space` |
+| **Global** | Select a recording area / stop and save | `Win + Shift + 5` |
+| **Screenshot or video** | Switch between region and window selection | Tap `Space`, then click a highlighted window or drag a region |
+| **Region Capture** | Reposition selection while dragging | Hold `Space` and move the mouse |
 | **Region Capture** | Lock 1:1 square aspect ratio | Hold `Shift` |
 | **Region Capture** | Precision cursor nudge (1px / 10px) | `Arrow keys` / `Shift + Arrow keys` |
 | **Region Capture** | Copy `#RRGGBB` hex color under cursor | `C` |
@@ -85,7 +94,7 @@ Grab the latest release from the [**Releases page**](https://github.com/Rixcy/Cl
 ## Build from Source
 
 ### Requirements
-- Windows 10 or Windows 11 (x64)
+- Windows 10 version 2004 or later, or Windows 11 (x64)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ```powershell
@@ -96,8 +105,12 @@ dotnet build -c Release
 
 Run the compiled app:
 ```powershell
-.\bin\Release\net8.0-windows\CleanSnap.exe
+.\bin\Release\net8.0-windows10.0.19041.0\CleanSnap.exe
 ```
+
+### Capture checks
+
+Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, and padding checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and encodes and reopens a short synthetic video.
 
 ### Publish a self-contained single-file executable
 ```powershell
@@ -120,7 +133,11 @@ CleanSnap/
 │   ├── GlobalHotkeyHook.cs           # WH_KEYBOARD_LL hook with Win-key mask & recorder
 │   ├── NativeMethods.cs              # Win32 P/Invoke declarations
 │   ├── OverlayManager.cs             # 4-corner Quick Access stack & pinned window manager
-│   ├── ScreenCaptureService.cs       # Per-Monitor DPI virtual desktop BitBlt capture
+│   ├── ScreenCaptureService.cs       # Virtual desktop snapshot and screenshot crops
+│   ├── RegionFrame.cs                # Physical pixel capture shared by screenshots and video
+│   ├── VideoRecorder.cs              # MP4 encoding through Windows MediaTranscoder
+│   ├── WindowPicker.cs               # Window bounds in desktop stacking order
+│   ├── WindowCapture.cs              # Isolated window frames from Windows Graphics Capture
 │   ├── ScreenshotStorageService.cs   # Auto-save, clipboard (DIB+PNG), OLE drag-and-drop
 │   ├── StartupManager.cs             # HKCU Run key integration for Start with Windows
 │   └── TrayIconFactory.cs            # Embedded multi-resolution tray icon loader
