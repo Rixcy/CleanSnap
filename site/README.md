@@ -29,7 +29,7 @@ The demo buttons, like “Flick it at the edge”, are in [`stages.ts`](src/scri
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Builds the site and tests it in a browser. Run `npx playwright install chromium` once first |
+| `npm test` | Builds the site, with and without the Mac app, and tests it in a browser. Run `npx playwright install chromium` once first |
 | `npm run check` | Checks the types |
 | `npm run scenery` | Redraws the hills, the sheep and everything else in `src/assets` |
 | `npm run artwork` | Redraws the icons and the share image in `public` |
@@ -44,4 +44,4 @@ SITE_URL=https://example.com npm run deploy
 
 In PowerShell, set the address first with `$env:SITE_URL = "https://example.com"`.
 
-A new CleanSnap release needs no deploy. The page asks GitHub for the newest files when someone reaches for a download button.
+A new CleanSnap release needs no deploy, because the page asks GitHub for the newest files when someone reaches for a download button. The first release with the Mac app is the exception. Deploy again after that one, since the page only mentions the Mac when the release it was built with has the app.

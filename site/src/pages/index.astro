@@ -13,13 +13,14 @@ import { latestRelease } from '../lib/latest';
 import { REPO } from '../lib/release';
 
 const release = await latestRelease();
+const mac = !!release.mac;
 const app = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'CleanSnap',
   url: Astro.site,
   applicationCategory: 'UtilitiesApplication',
-  operatingSystem: 'Windows 10, Windows 11',
+  operatingSystem: `Windows 10, Windows 11${mac ? ', macOS 14' : ''}`,
   softwareVersion: release.version,
   downloadUrl: release.installer.url,
   license: `${REPO}/blob/main/LICENSE`,
@@ -28,20 +29,20 @@ const app = {
 ---
 
 <Page
-  title="CleanSnap: free screenshots and screen recording for Windows"
-  description="A free, open-source screenshot tool for Windows 10 and 11. Drag a box, then copy it, save it, pin it to your screen or drop it into another app. Try it on the page."
+  title={mac ? 'CleanSnap: free screenshots for Windows and Mac' : 'CleanSnap: free screenshots and screen recording for Windows'}
+  description={`A free, open-source screenshot tool for Windows ${mac ? 'and Mac' : '10 and 11'}. Drag a box, then copy it, save it, pin it to your screen or drop it into another app. Try it on the page.`}
 >
   <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(app)} />
   <main>
     <Hero release={release} />
     <Corner />
     <Pinned />
-    <Windows />
-    <Recording />
-    <Shortcuts />
+    <Windows mac={mac} />
+    <Recording mac={mac} />
+    <Shortcuts mac={mac} />
     <Download release={release} />
   </main>
-  <Footer />
+  <Footer mac={mac} />
   <Overlay />
   <script>
     import '../scripts/main';
