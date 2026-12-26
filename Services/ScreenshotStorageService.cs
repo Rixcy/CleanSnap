@@ -109,21 +109,27 @@ public static class ScreenshotStorageService
         return _copiedImage is not null && _copiedImage.TryGetTarget(out var image) ? image : null;
     }
 
+    internal static System.Windows.DataObject CreateImageDataObject(BitmapSource image)
+    {
+        var data = new System.Windows.DataObject();
+        data.SetImage(image);
+
+        // Also include PNG bytes so apps like Slack/Discord/Figma receive crisp lossless PNG
+        var pngStream = new MemoryStream();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        encoder.Save(pngStream);
+        pngStream.Position = 0;
+        data.SetData("PNG", pngStream, false);
+
+        return data;
+    }
+
     public static void CopyImageToClipboard(BitmapSource image)
     {
         try
         {
-            var data = new System.Windows.DataObject();
-            data.SetImage(image);
-
-            // Also include PNG bytes so apps like Slack/Discord/Figma receive crisp lossless PNG
-            var pngStream = new MemoryStream();
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(image));
-            encoder.Save(pngStream);
-            pngStream.Position = 0;
-            data.SetData("PNG", pngStream, false);
-
+            var data = CreateImageDataObject(image);
             System.Windows.Clipboard.SetDataObject(data, true);
         }
         catch
@@ -215,13 +221,15 @@ public static class ScreenshotStorageService
         }
     }
 
-    public static void StartExternalFileDrag(DependencyObject source, CaptureResult capture, AppSettings settings)
+    public static System.Windows.DragDropEffects StartExternalFileDrag(
+        DependencyObject source,
+        CaptureResult capture,
+        AppSettings settings)
     {
         string path = EnsureFileOnDisk(capture, settings);
-        var data = new System.Windows.DataObject();
+        var data = CreateImageDataObject(capture.Image);
         data.SetFileDropList(new StringCollection { path });
-        data.SetImage(capture.Image);
-        System.Windows.DragDrop.DoDragDrop(source, data, System.Windows.DragDropEffects.Copy);
+        return System.Windows.DragDrop.DoDragDrop(source, data, System.Windows.DragDropEffects.Copy);
     }
 
     private static string SanitizeFileNamePrefix(string? prefix)
