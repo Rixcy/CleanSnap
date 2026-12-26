@@ -107,6 +107,10 @@ Run the compiled app:
 .\bin\Release\net8.0-windows10.0.19041.0\CleanSnap.exe
 ```
 
+### Capture checks
+
+Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, and padding checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and encodes and reopens a short synthetic video.
+
 ### Publish a self-contained single-file executable
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o .\publish\win-x64
