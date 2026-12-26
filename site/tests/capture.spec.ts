@@ -38,6 +38,26 @@ test('a failed download spoils one capture, not the ones after it', async ({ pag
   await expect(preview(page).locator('.size')).toHaveText('400 × 240');
 });
 
+test('still works on a page that a translator or an extension has added files to', async ({ page }) => {
+  // Neither file may be read by the page, only shown.
+  await page.route('https://extension.test/**', (route) => {
+    const [contentType, body] = route.request().url().endsWith('.css')
+      ? ['text/css', '.extra { position: absolute; }']
+      : ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'];
+    return route.fulfill({ contentType, body });
+  });
+  await page.route('/', async (route) => {
+    const answer = await route.fetch();
+    const extra =
+      '<link rel="stylesheet" href="https://extension.test/a.css"><style>.extra { background: url("https://extension.test/b.svg"); }</style>';
+    const html = (await answer.text()).replace('</head>', `${extra}</head>`).replace('<main>', '<img class="extra" src="https://extension.test/a.svg"><main>');
+    return route.fulfill({ response: answer, body: html });
+  });
+  await open(page);
+  await drag(page, { x: 200, y: 200 }, { x: 600, y: 440 });
+  await expect(preview(page).locator('.size')).toHaveText('400 × 240');
+});
+
 test('Escape cancels and puts the first capture back', async ({ page }) => {
   await page.mouse.move(300, 300);
   await page.mouse.down();

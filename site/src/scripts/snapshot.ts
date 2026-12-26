@@ -25,9 +25,12 @@ async function read(url: string): Promise<string> {
   });
 }
 
+/** Translators and browser extensions add files of their own to a page, and it may not read those. */
+const ours = (url: string) => new URL(url, location.href).origin === location.origin;
+
 /** An SVG image may not load anything, so every file it needs goes in as a data: URL. */
 function embed(url: string): Promise<string> {
-  if (url.startsWith('data:')) return Promise.resolve(url);
+  if (!ours(url)) return Promise.resolve(url);
   if (url.startsWith('blob:')) return read(url);
   let file = files.get(url);
   if (!file) {
@@ -40,7 +43,8 @@ function embed(url: string): Promise<string> {
 }
 
 async function readStyles(): Promise<string> {
-  const css = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)).join('\n');
+  const sheets = [...document.styleSheets].filter(({ href }) => !href || ours(href));
+  const css = sheets.flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)).join('\n');
   const links = [...new Set(css.match(/url\((?!"?data:)[^)]+\)/g))];
   const data = await Promise.all(links.map((link) => embed(link.slice(4, -1).replaceAll('"', ''))));
   return links.reduce((text, link, i) => text.replaceAll(link, `url("${data[i]}")`), css) + STILL;
