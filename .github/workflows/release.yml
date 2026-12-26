@@ -33,6 +33,7 @@ jobs:
 
   build-release:
     needs: mac-package
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
 
     steps:
@@ -41,9 +42,12 @@ jobs:
 
       - name: Determine release version
         id: meta
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         shell: pwsh
         run: |
-          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $tag = $env:RELEASE_TAG
+          if ($tag -notmatch '^v?[0-9]+\.[0-9]+\.[0-9]+$') { throw "Expected a version such as v1.0.0" }
           $version = $tag.TrimStart('v')
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
@@ -87,6 +91,7 @@ jobs:
           & "$env:ISCC" "/DMyAppVersion=${{ steps.meta.outputs.version }}" "installer\CleanSnap.iss"
 
       - uses: actions/download-artifact@v4
+        if: needs.mac-package.result == 'success'
         with:
           name: mac-package
           path: dist
@@ -114,16 +119,24 @@ jobs:
           $tag = "${{ steps.meta.outputs.tag }}"
           $ver = "${{ steps.meta.outputs.version }}"
 
+          $assets = @("dist\CleanSnap-Setup-$ver.exe", "dist\CleanSnap-$ver-win-x64-portable.zip", "dist\SHA256SUMS.txt")
+          $platforms = "Windows 10/11"
+          $macNote = ""
+          $macZip = "CleanSnap-$ver-macos-universal.zip"
+          if (Test-Path "dist\$macZip") {
+            $assets += "dist\$macZip"
+            $platforms += " and macOS 14 or later"
+            $macNote = "- **Mac ZIP:** ``$macZip`` — Apple silicon and Intel. Unzip, move CleanSnap to Applications and allow Screen Recording. This build is ad hoc signed and is not notarized."
+          }
           $notes = @"
           ## CleanSnap $tag
 
-          Native screenshots for Windows 10/11 and macOS 14 or later.
+          Native screenshots for $platforms.
 
           ### Downloads
           - **Windows Installer (Recommended):** ``CleanSnap-Setup-$ver.exe`` — Per-user Inno Setup installer (no administrator privileges required; launches a guided Welcome Setup wizard on first run to pick your shortcut, save folder, corner, and startup preference).
           - **Portable ZIP:** ``CleanSnap-$ver-win-x64-portable.zip`` — Zero-install single-file executable.
-
-          - **Mac ZIP:** ``CleanSnap-$ver-macos-universal.zip`` — Apple silicon and Intel. Unzip, move CleanSnap to Applications and allow Screen Recording. This build is ad hoc signed and is not notarized.
+          $macNote
 
           ### Integrity
           SHA-256 checksums for all downloads are included in ``SHA256SUMS.txt``.
@@ -137,18 +150,9 @@ jobs:
           $ErrorActionPreference = "Stop"
 
           if ($exists) {
-            gh release upload $tag `
-              "dist\CleanSnap-Setup-$ver.exe" `
-              "dist\CleanSnap-$ver-win-x64-portable.zip" `
-              "dist\CleanSnap-$ver-macos-universal.zip" `
-              "dist\SHA256SUMS.txt" `
-              --clobber
+            gh release upload $tag @assets --clobber
           } else {
-            gh release create $tag `
-              "dist\CleanSnap-Setup-$ver.exe" `
-              "dist\CleanSnap-$ver-win-x64-portable.zip" `
-              "dist\CleanSnap-$ver-macos-universal.zip" `
-              "dist\SHA256SUMS.txt" `
+            gh release create $tag @assets `
               --title "CleanSnap $tag" `
               --notes-file "dist\release-notes.md"
           }
