@@ -5,13 +5,15 @@
 <br/>
 
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white)](#download--install)
+[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111827?style=for-the-badge&logo=apple)](#macos)
 [![.NET 8 WPF](https://img.shields.io/badge/.NET%208-WPF-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](#build-from-source)
 [![Latest Release](https://img.shields.io/github/v/release/Rixcy/CleanSnap?style=for-the-badge&color=0284C7&label=Download)](https://github.com/Rixcy/CleanSnap/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge)](LICENSE)
 
-**A fast, lightweight, native Windows screenshot and recording tool inspired by CleanShot X.**
+**A fast, lightweight, native Windows and Mac screenshot tool, with Windows screen recording, inspired by CleanShot X.**  
+[Mac setup and shortcuts](#macos) · [Windows setup](#download--install)
 
-Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magnifier loupe, a Quick Access overlay in any screen corner with swipe-to-dismiss, drag-to-pin zoomable floating windows, and local MP4 video capture.
+Instant `Win + Shift + S` (Windows) or `Control + Option + S` (Mac) region capture with crosshair guidelines & an 8× magnifier loupe, a Quick Access overlay in any screen corner with swipe-to-dismiss, drag-to-pin zoomable floating windows, and local MP4 video capture on Windows.
 
 </div>
 
@@ -19,7 +21,37 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 
 ![CleanSnap Features — Capture & Align, Quick Access, Drag to Pin & Zoom](docs/images/features.jpg)
 
-## Features
+## macOS
+
+CleanSnap runs in the menu bar on macOS 14 or later. One universal app supports Apple silicon and Intel.
+
+1. Get **CleanSnap-x.x.x-macos-universal.zip** from [Releases](https://github.com/Rixcy/CleanSnap/releases/latest). Compare `shasum -a 256` on the ZIP with the release's `SHA256SUMS.txt`.
+2. Unzip, move CleanSnap to Applications and launch it. The app has an ad hoc signature without Developer ID or notarization. macOS may block the first launch. See [Apple's guidance on opening apps](https://support.apple.com/en-us/102445) or build from source below.
+3. Allow CleanSnap under **System Settings → Privacy & Security → Screen Recording** (also called **Screen & System Audio Recording**). Retry in setup or quit and reopen if prompted. Updates may require fresh consent.
+4. Choose a shortcut, folder, file format, preview corner and login preference. The defaults copy the image and save a PNG in **Pictures → CleanSnap**. Reopen **Settings** from the menu bar to change these choices.
+
+| Action | Mac controls |
+|---|---|
+| Select an area on one display | Control + Option + S or **Capture Region** in the menu bar, then drag. Choose **Change** if the shortcut is taken. |
+| Adjust selection | Shift for a square, Space to reposition while dragging, arrows for one pixel or Shift + arrows for ten. Return sets the first corner and Return again captures. |
+| Sample a color or cancel | C copies the hex color. Escape or right-click cancels. |
+| Use a preview | Click to copy, swipe toward the edge to dismiss, drag inward to pin or Command-drag into another app. Right-click to save or reveal in Finder. |
+| Use a pin | Drag to move, scroll to zoom, Option-drag to pan and Shift-scroll to change opacity. Double-click toggles zoom. Escape or right-click closes the pin. |
+
+**Recent Captures** holds the last ten images for this session. Dismissing a preview keeps its file. Saving, revealing or dragging an unsaved capture creates a file in the selected folder. Set a dismissal timer in Quick Access if desired. The Mac app does not monitor paste shortcuts.
+
+### Build on a Mac
+
+With Xcode 15 or later and the macOS 14 SDK or later, run the following from the repository root.
+
+```bash
+bash macOS/build.sh
+open dist/CleanSnap-1.0.0-macos-universal.zip
+```
+
+The script runs the capture model tests, builds both architectures, verifies the bundle signature before and after extraction and prints the ZIP checksum. Pass a version such as `v1.2.3` to build a versioned archive. To run only the model tests with Swift installed, use `cat macOS/Sources/CaptureModel.swift macOS/Tests/main.swift | swift -`.
+
+## Windows features
 
 ### Precision Region Capture
 - **Global `Win + Shift + S` capture** *(fully customizable)* — intercepts the shortcut cleanly via a low-level Windows keyboard hook (`WH_KEYBOARD_LL`) with Start-Menu suppression, requiring no administrator privileges or registry edits.
@@ -57,7 +89,7 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 
 ---
 
-## Shortcuts & Gestures
+## Windows shortcuts & gestures
 
 | Context | Action | Shortcut / Gesture |
 |---|---|---|
@@ -82,7 +114,7 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 
 ## Download & Install
 
-Grab the latest release from the [**Releases page**](https://github.com/Rixcy/CleanSnap/releases/latest) — **no .NET runtime or compilation required**:
+For macOS, see [Mac installation](#macos). For Windows, grab the latest release from the [**Releases page**](https://github.com/Rixcy/CleanSnap/releases/latest) — **no .NET runtime or compilation required**:
 
 1. **Windows Installer (Recommended):** Download **`CleanSnap-Setup-x.x.x.exe`** and run it.
    - Installs per-user (no Administrator prompt needed), creates Start Menu / Desktop shortcuts, and launches a guided **Welcome Setup** wizard on first run so you can pick your capture shortcut, screenshots folder, Quick Access corner, and Windows startup preference.
@@ -94,7 +126,7 @@ Grab the latest release from the [**Releases page**](https://github.com/Rixcy/Cl
 
 ## Build from Source
 
-### Requirements
+### Windows requirements
 - Windows 10 version 2004 or later, or Windows 11 (x64)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
@@ -127,6 +159,7 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 ```text
 CleanSnap/
 ├── App.xaml(.cs)                     # Single-instance tray app & capture orchestration
+├── macOS/                           # Native Swift menu bar app, tests and packaging
 ├── Models/
 │   ├── AppSettings.cs                # Persistent JSON preferences (%APPDATA%\CleanSnap)
 │   └── CaptureResult.cs              # Virtual desktop snapshot & cropped capture models

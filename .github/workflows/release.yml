@@ -15,7 +15,24 @@ permissions:
   contents: write
 
 jobs:
+  mac-package:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test and package universal Mac app
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: bash macOS/build.sh "$TAG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-package
+          path: dist/CleanSnap-*-macos-universal.zip
+          if-no-files-found: error
+
   build-release:
+    needs: mac-package
     runs-on: windows-latest
 
     steps:
@@ -69,6 +86,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           & "$env:ISCC" "/DMyAppVersion=${{ steps.meta.outputs.version }}" "installer\CleanSnap.iss"
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-package
+          path: dist
+
       - name: Package Portable ZIP & SHA-256 Checksums
         shell: pwsh
         run: |
@@ -95,11 +117,13 @@ jobs:
           $notes = @"
           ## CleanSnap $tag
 
-          Fast, native CleanShot-style screenshots for Windows 10 & 11 (self-contained — no .NET runtime required).
+          Native screenshots for Windows 10/11 and macOS 14 or later.
 
           ### Downloads
           - **Windows Installer (Recommended):** ``CleanSnap-Setup-$ver.exe`` — Per-user Inno Setup installer (no administrator privileges required; launches a guided Welcome Setup wizard on first run to pick your shortcut, save folder, corner, and startup preference).
           - **Portable ZIP:** ``CleanSnap-$ver-win-x64-portable.zip`` — Zero-install single-file executable.
+
+          - **Mac ZIP:** ``CleanSnap-$ver-macos-universal.zip`` — Apple silicon and Intel. Unzip, move CleanSnap to Applications and allow Screen Recording. This build is ad hoc signed and is not notarized.
 
           ### Integrity
           SHA-256 checksums for all downloads are included in ``SHA256SUMS.txt``.
@@ -116,12 +140,14 @@ jobs:
             gh release upload $tag `
               "dist\CleanSnap-Setup-$ver.exe" `
               "dist\CleanSnap-$ver-win-x64-portable.zip" `
+              "dist\CleanSnap-$ver-macos-universal.zip" `
               "dist\SHA256SUMS.txt" `
               --clobber
           } else {
             gh release create $tag `
               "dist\CleanSnap-Setup-$ver.exe" `
               "dist\CleanSnap-$ver-win-x64-portable.zip" `
+              "dist\CleanSnap-$ver-macos-universal.zip" `
               "dist\SHA256SUMS.txt" `
               --title "CleanSnap $tag" `
               --notes-file "dist\release-notes.md"
