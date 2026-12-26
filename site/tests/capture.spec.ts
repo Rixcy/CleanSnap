@@ -58,6 +58,59 @@ test('still works on a page that a translator or an extension has added files to
   await expect(preview(page).locator('.size')).toHaveText('400 × 240');
 });
 
+test('a copied preview that newer ones push out leaves the others alone', async ({ page }) => {
+  const cards = page.locator('[data-live-cards] .card');
+  const take = async (width: number) => {
+    await drag(page, { x: 200, y: 200 }, { x: 200 + width, y: 300 });
+    await expect(preview(page).locator('.size')).toHaveText(`${width} × 100`);
+  };
+  for (const width of [110, 120, 130, 140]) await take(width);
+  await cards.first().getByRole('button', { name: 'Copy' }).press('Enter');
+  await take(150);
+  await page.waitForTimeout(1200);
+  await expect(cards.locator('.size')).toHaveText(['120 × 100', '130 × 100', '140 × 100', '150 × 100']);
+  // Each one still has a place of its own in the pile.
+  const tops = await cards.evaluateAll((all) => all.map((card) => Math.round(card.getBoundingClientRect().top)));
+  await take(160);
+  await expect(cards.locator('.size')).toHaveText(['130 × 100', '140 × 100', '150 × 100', '160 × 100']);
+  await expect.poll(() => cards.evaluateAll((all) => all.map((card) => Math.round(card.getBoundingClientRect().top)))).toEqual(tops);
+});
+
+test('a tap of Space during a drag picks a window, and holding it moves the selection', async ({ page }) => {
+  const overlay = page.getByRole('application', { name: 'Capture' });
+  await page.mouse.move(200, 200);
+  await page.mouse.down();
+  await page.mouse.move(500, 400, { steps: 4 });
+  await page.keyboard.down('Space');
+  await page.mouse.move(600, 450, { steps: 4 });
+  await page.keyboard.up('Space');
+  await page.mouse.move(650, 500, { steps: 4 });
+  // Moved by 100 × 50, then made 50 × 50 bigger.
+  await expect(overlay.locator('.pill')).toHaveText('350 × 250');
+  await page.keyboard.press('Space');
+  await expect(overlay.locator('.hint')).toContainText('Click a window to capture');
+  await page.mouse.up();
+  await expect(overlay).toBeVisible();
+  await page.mouse.click(650, 500);
+  const hero = (await page.locator('[data-hero]').boundingBox())!;
+  await expect(preview(page).locator('.size')).toHaveText(`${hero.width} × ${Math.round(hero.height)}`);
+});
+
+test('a Space that is still down after moving a selection does not scroll the page', async ({ page }) => {
+  await page.mouse.move(200, 200);
+  await page.mouse.down();
+  await page.mouse.move(500, 400, { steps: 4 });
+  await page.keyboard.down('Space');
+  await page.mouse.move(600, 450, { steps: 4 });
+  await page.mouse.up();
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Space');
+  await expect(preview(page).locator('.size')).toHaveText('300 × 200');
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.keyboard.up('Space');
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(300);
+});
+
 test('Escape cancels and puts the first capture back', async ({ page }) => {
   await page.mouse.move(300, 300);
   await page.mouse.down();
@@ -107,6 +160,50 @@ test('works from the keyboard alone', async ({ page }) => {
   expect(copied).toEqual([814, 540]);
 });
 
+test('the keyboard is never left nowhere, or on a button that is off screen', async ({ page }) => {
+  await page.evaluate(() => scrollTo(0, 1600));
+  const button = page.locator('[data-tray]');
+  await expect(button).toBeVisible();
+  const take = async () => {
+    await button.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(preview(page).getByRole('button', { name: 'Copy' })).toBeFocused();
+  };
+  await take();
+  await preview(page).getByRole('button', { name: 'Dismiss' }).press('Enter');
+  await expect(button).toBeFocused();
+
+  await take();
+  await preview(page).getByRole('button', { name: 'Pin to the screen' }).press('Enter');
+  await expect(page.getByRole('group', { name: 'Pinned capture' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+
+  await page.getByRole('group', { name: 'Pinned design' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('slider', { name: /Fade/ })).toBeFocused();
+});
+
+test('holding Enter opens the capture and stops there', async ({ page }) => {
+  const overlay = page.getByRole('application', { name: 'Capture' });
+  const hold = async () => {
+    for (let i = 0; i < 6; i++) await page.keyboard.down('Enter');
+  };
+  await page.getByRole('button', { name: 'Capture this page' }).focus();
+  await hold();
+  await expect(overlay).toBeVisible();
+  // Nor does a mouse that gets nudged change what the arrow keys chose.
+  await page.mouse.move(400, 300);
+  await page.mouse.move(420, 320);
+  await page.keyboard.up('Enter');
+  await hold();
+  await expect(preview(page).locator('.size')).toHaveText('864 × 540');
+  await expect(preview(page).getByRole('button', { name: 'Copy' })).toBeFocused();
+  await hold();
+  await page.waitForTimeout(1200);
+  await expect(preview(page)).toBeVisible();
+});
+
 test('Alt + click copies and keeps the preview, and Save names the file as the app does', async ({ page }) => {
   await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });
   const card = preview(page);
@@ -119,6 +216,28 @@ test('Alt + click copies and keeps the preview, and Save names the file as the a
   const download = page.waitForEvent('download');
   await card.getByRole('button', { name: 'Save' }).click();
   expect((await download).suggestedFilename()).toMatch(/^CleanSnap \d{4}-\d\d-\d\d at \d\d\.\d\d\.\d\d\.png$/);
+});
+
+test('a preview that is grabbed right after Copy stays, and its pin copies with Ctrl + C', async ({ page }) => {
+  await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });
+  const card = preview(page);
+  await card.hover();
+  await card.getByRole('button', { name: 'Copy' }).click();
+  await expect(card.locator('.toast')).toHaveText('Copied to clipboard');
+  const box = (await card.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 200, box.y - 100, { steps: 4 });
+  await page.waitForTimeout(1200);
+  await expect(card).toBeVisible();
+  await page.mouse.up();
+
+  const pin = page.getByRole('group', { name: 'Pinned capture' });
+  await expect(pin).toBeFocused();
+  await page.evaluate(() => navigator.clipboard.writeText('something else'));
+  await page.keyboard.press('Control+c');
+  await expect(pin.locator('.status')).toHaveText('Copied!');
+  expect(await page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toEqual(['image/png']);
 });
 
 test('says so when the browser has no clipboard', async ({ page }) => {
@@ -194,6 +313,40 @@ test('the corner demos do what their buttons say', async ({ page }) => {
     expect(card!.x - area!.x).toBeCloseTo(22, 0);
     expect(card!.y - area!.y).toBeCloseTo(22, 0);
   }).toPass();
+});
+
+test('the drag demo still lands when the page scrolls on the way', async ({ page }) => {
+  const stage = page.locator('[data-stage]');
+  await stage.scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, 200));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'Hold Ctrl and drag it' }).click();
+  await expect(page.locator('.ghost')).toBeVisible();
+  await page.mouse.wheel(0, -150);
+  await expect(stage).toContainText('That’s Brian. He does this.');
+});
+
+test('a double-click on a window takes one picture', async ({ page }) => {
+  await page.getByRole('button', { name: /called Where Brian has been/ }).dblclick({ position: { x: 30, y: 60 } });
+  await expect(preview(page)).toBeVisible();
+  await page.waitForTimeout(600);
+  await expect(page.locator('[data-live-cards] .card')).toHaveCount(1);
+});
+
+test('the magnifier reads the top of the page after opening further down', async ({ page }) => {
+  const color = page.locator('[data-rest] .loupe b');
+  await page.mouse.move(1000, 200);
+  await expect(color).not.toHaveText('#000000');
+  const before = await color.textContent();
+  await page.mouse.move(0, 0);
+  await page.goto('/#download');
+  await page.reload();
+  await expect(async () => {
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(page.locator('[data-hero]')).toHaveAttribute('data-framed', { timeout: 200 });
+  }).toPass();
+  await page.mouse.move(1000, 200);
+  await expect(color).toHaveText(before!);
 });
 
 test('a preview never covers the download button or the floating Capture button', async ({ page }) => {

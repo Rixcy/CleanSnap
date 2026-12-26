@@ -5,6 +5,8 @@ export type Corner = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
 
 interface Hooks {
   pin(capture: Capture, at?: Point): void;
+  /** Where the keyboard goes when there is no card for it. */
+  home(): HTMLElement;
   /** Called when the last card has gone. */
   empty?(): void;
 }
@@ -39,7 +41,7 @@ export class Stack {
     this.box.append(element);
     this.cards.unshift(card);
     const most = this.box.clientHeight < 900 && this.box.clientWidth < 600 ? 2 : 4;
-    this.cards.splice(most).forEach((old) => old.element.remove());
+    this.cards.slice(most).forEach((old) => old.close());
     this.arrange();
     card.enter(this.corner.startsWith('top') ? -26 : 26);
     return card;
@@ -55,6 +57,12 @@ export class Stack {
     this.cards.splice(this.cards.indexOf(card), 1);
     this.arrange();
     if (!this.cards.length) this.hooks.empty?.();
+  }
+
+  /** Finds the keyboard a new place, after the card or pin it was on has closed. */
+  refocus(): void {
+    if (this.cards[0]) this.cards[0].focus();
+    else this.hooks.home().focus();
   }
 
   move(corner: Corner): void {
@@ -87,6 +95,7 @@ export class Card {
   private home: Point = { x: 0, y: 0 };
   private pressedAt = -Infinity;
   private noteTimer = 0;
+  private closeTimer = 0;
 
   constructor(
     private readonly stack: Stack,
@@ -132,6 +141,7 @@ export class Card {
   }
 
   close(slide = false): void {
+    if (this.element.inert) return;
     const focused = this.element.contains(document.activeElement);
     const { x, y } = this.home;
     const away = (this.element.offsetWidth + 40) * (this.stack.right ? 1 : -1);
@@ -143,9 +153,7 @@ export class Card {
       fill: 'forwards',
     });
     leaving.onfinish = () => this.element.remove();
-    if (!focused) return;
-    if (this.stack.cards[0]) this.stack.cards[0].focus();
-    else [...document.querySelectorAll<HTMLElement>('[data-capture]')].find((button) => button.getClientRects().length)?.focus({ preventScroll: true });
+    if (focused) this.stack.refocus();
   }
 
   private async act(what: string, keep: boolean): Promise<void> {
@@ -156,7 +164,8 @@ export class Card {
         return this.toast('Copying is blocked here. Save works.');
       }
       this.toast('Copied to clipboard');
-      if (!keep) setTimeout(() => this.element.inert || this.close(), 900);
+      clearTimeout(this.closeTimer);
+      if (!keep) this.closeTimer = window.setTimeout(() => this.close(), 900);
     } else if (what === 'save') {
       save(this.capture);
       this.toast('Saved to your downloads');
@@ -171,6 +180,7 @@ export class Card {
   }
 
   private pin(at?: Point): void {
+    if (this.element.inert) return;
     this.close();
     this.stack.hooks.pin(this.capture, at);
   }
@@ -187,7 +197,9 @@ export class Card {
 
   /** One press can become a flick at the edge, a pin, a file for another app, or a tap. */
   private press(down: PointerEvent): void {
-    if (down.button !== 0 || (down.target as Element).closest('button')) return;
+    if (this.element.inert || down.button !== 0 || (down.target as Element).closest('button')) return;
+    // Copying puts the preview away, but not out of someone's hand.
+    clearTimeout(this.closeTimer);
     if (down.timeStamp - this.pressedAt < 320) return this.pin();
     this.pressedAt = down.timeStamp;
 

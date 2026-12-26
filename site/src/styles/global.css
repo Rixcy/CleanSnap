@@ -13,14 +13,11 @@
   --cloud: #ffffff;
   --mist: #edf6fd;
   --rule: #cfdfec;
-  --moss: #1b5733;
 
   /* CleanSnap's own interface. Used only where the page shows the app. */
   --snap: #38bdf8;
   --snap-deep: #0284c7;
   --panel: #111827;
-  --slate: #1e293b;
-  --slate-rule: #334155;
   --app: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --readout: Consolas, ui-monospace, 'SF Mono', Menlo, monospace;
 

@@ -12,9 +12,21 @@ test('a finger can capture, pin and cancel', async ({ page }) => {
     await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
 
+  const overlay = page.getByRole('application', { name: 'Capture' });
   await button.tap();
   await page.getByRole('button', { name: 'Cancel' }).tap();
-  await expect(page.getByRole('application', { name: 'Capture' })).toBeHidden();
+  await expect(overlay).toBeHidden();
+
+  // A tap cancels too, without pressing the download button under it.
+  const download = (await page.getByRole('link', { name: 'Download for Windows' }).boundingBox())!;
+  let left = false;
+  page.on('request', (request) => (left ||= request.isNavigationRequest()));
+  await button.tap();
+  await expect(overlay).toBeVisible();
+  await page.touchscreen.tap(download.x + download.width / 2, download.y + download.height / 2);
+  await expect(overlay).toBeHidden();
+  await page.waitForTimeout(500);
+  expect(left).toBe(false);
 
   await button.tap();
   await swipe([60, 200], [260, 360]);
@@ -23,5 +35,16 @@ test('a finger can capture, pin and cancel', async ({ page }) => {
 
   await expect(preview(page).getByRole('button', { name: 'Copy' })).toBeVisible();
   await preview(page).getByRole('button', { name: 'Pin to the screen' }).tap();
-  await expect(page.getByRole('group', { name: 'Pinned capture' })).toBeVisible();
+  const pin = page.getByRole('group', { name: 'Pinned capture' });
+  await expect(pin).toBeVisible();
+
+  // The first tap on a pin shows its buttons. It doesn't press the one that was hidden there.
+  const close = pin.getByRole('button', { name: 'Close pin' });
+  const box = (await close.boundingBox())!;
+  await pin.blur();
+  await expect(pin.locator('.tools')).toHaveCSS('opacity', '0');
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(pin.locator('.tools')).toHaveCSS('opacity', '1');
+  await close.tap();
+  await expect(pin).toHaveCount(0);
 });

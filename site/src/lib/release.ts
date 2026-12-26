@@ -40,5 +40,15 @@ export function readRelease(answer: GitHubRelease): Release | null {
   };
 }
 
+/** The newest release, or null when GitHub can't say. */
+export async function newestRelease(options?: RequestInit): Promise<Release | null> {
+  try {
+    const answer = await fetch(LATEST, options);
+    return answer.ok ? readRelease(await answer.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The size as Windows and GitHub print it. */
 export const megabytes = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;

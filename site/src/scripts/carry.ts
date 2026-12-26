@@ -35,6 +35,8 @@ export function carry(capture: Capture, { pointerId, clientX, clientY }: Pointer
   addEventListener('pointercancel', release, listen);
   addEventListener('pointerup', (event) => {
     if (event.pointerId !== pointerId) return;
+    // The page may have scrolled under a still pointer.
+    follow(event.clientX, event.clientY);
     release();
     target?.dispatchEvent(new CustomEvent<Capture>('drop-capture', { detail: capture }));
   }, listen);

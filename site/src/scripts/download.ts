@@ -1,11 +1,10 @@
-import { LATEST, megabytes, readRelease } from '../lib/release';
+import { megabytes, newestRelease } from '../lib/release';
 
 const every = (selector: string) => document.querySelectorAll<HTMLElement>(selector);
 
 /** This copy of the page may be older than the newest release, so ask GitHub when someone reaches for a file. */
 async function refresh(): Promise<void> {
-  const answer = await fetch(LATEST).catch(() => null);
-  const release = answer?.ok && readRelease(await answer.json());
+  const release = await newestRelease();
   if (!release) return;
   const files = { installer: release.installer.url, portable: release.portable.url, checksums: release.checksums };
   for (const [name, url] of Object.entries(files)) every(`a[data-download="${name}"]`).forEach((link) => link.setAttribute('href', url));
