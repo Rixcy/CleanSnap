@@ -297,7 +297,7 @@
                                FontSize="16"
                                FontWeight="SemiBold"
                                Foreground="White"/>
-                    <TextBlock Text="Pick which corner shows your floating screenshot preview. Swipe toward the screen edge to dismiss, or drag inward to pin &amp; zoom."
+                    <TextBlock Text="Pick which corner shows your floating screenshot preview. Drag inward to drop into apps, swipe toward the edge to dismiss, or Ctrl+drag to pin &amp; zoom."
                                TextWrapping="Wrap"
                                FontSize="12.5"
                                Foreground="#94A3B8"

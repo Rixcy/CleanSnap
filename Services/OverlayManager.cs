@@ -102,6 +102,11 @@ public sealed class OverlayManager
         pinned.Activate();
     }
 
+    public void DismissPreviewForImage(System.Windows.Media.Imaging.BitmapSource image)
+    {
+        _overlays.FirstOrDefault(overlay => ReferenceEquals(overlay.Capture.Image, image))?.CloseAndNotify();
+    }
+
     public void DismissAllOverlays()
     {
         foreach (var ov in _overlays.ToList())
