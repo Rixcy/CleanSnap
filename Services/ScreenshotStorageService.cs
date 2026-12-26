@@ -257,10 +257,17 @@ public static class ScreenshotStorageService
         CaptureResult capture,
         AppSettings settings)
     {
-        string path = EnsureFileOnDisk(capture, settings);
-        var data = CreateImageDataObject(capture);
-        data.SetFileDropList(new StringCollection { path });
+        var data = CreateFileDragData(capture, settings);
         return System.Windows.DragDrop.DoDragDrop(source, data, System.Windows.DragDropEffects.Copy);
+    }
+
+    internal static System.Windows.DataObject CreateFileDragData(CaptureResult capture, AppSettings settings)
+    {
+        string path = EnsureFileOnDisk(capture, settings);
+        // Some drop targets attach both the file and any inline image they receive.
+        var data = new System.Windows.DataObject();
+        data.SetFileDropList(new StringCollection { path });
+        return data;
     }
 
     private static string SanitizeFileNamePrefix(string? prefix)

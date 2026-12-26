@@ -45,6 +45,11 @@ static class BackgroundWorkTests
             Expect(firstPath != secondPath && Directory.GetFiles(folder).Length == 2, "Two captures did not make two files.");
             Expect(ReadWidth(firstPath) == 1600 && ReadWidth(secondPath) == 320, "A file holds the wrong capture.");
 
+            var drag = ScreenshotStorageService.CreateFileDragData(second, settings);
+            var files = drag.GetFileDropList();
+            Expect(files.Count == 1 && files[0] == secondPath, "A drag must offer just the selected screenshot file.");
+            Expect(!drag.ContainsImage() && !drag.GetDataPresent("PNG"), "A drag also offered an inline image.");
+
             // Deleting straight after a capture must also catch the save in progress
             var discarded = CreateCapture(1600, 900, time);
             ScreenshotStorageService.SaveInBackground(discarded, settings);
