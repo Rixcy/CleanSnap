@@ -13,6 +13,7 @@ public partial class App : System.Windows.Application
     private Mutex? _singleInstanceMutex;
     private AppSettings _settings = null!;
     private GlobalHotkeyHook _hotkeyHook = null!;
+    private DispatcherThread? _hookThread;
     private OverlayManager _overlayManager = null!;
     private WinForms.NotifyIcon? _trayIcon;
     private Icon? _trayIconGraphic;
@@ -50,7 +51,9 @@ public partial class App : System.Windows.Application
             if (_settings.HidePreviewAfterPaste && ScreenshotStorageService.GetCurrentCopiedImage() is { } image)
                 Dispatcher.BeginInvoke(() => _overlayManager.DismissPreviewForImage(image));
         };
-        _hotkeyHook.Install();
+        // Windows holds every keystroke on the computer until the hook answers, so it must never wait for the UI.
+        _hookThread = new DispatcherThread("Keyboard hook", ThreadPriority.Highest);
+        _hookThread.Wait(() => _hotkeyHook.Install());
 
         InitializeTrayIcon();
 
@@ -196,7 +199,7 @@ public partial class App : System.Windows.Application
             item.DropDownItems.Add(pinSub);
 
             var copySub = new WinForms.ToolStripMenuItem("Copy Image");
-            copySub.Click += (_, _) => Dispatcher.BeginInvoke(() => ScreenshotStorageService.CopyImageToClipboard(cap.Image));
+            copySub.Click += (_, _) => ScreenshotStorageService.CopyImageInBackground(cap);
             item.DropDownItems.Add(copySub);
 
             var showSub = new WinForms.ToolStripMenuItem("Show in Explorer");
@@ -301,26 +304,18 @@ public partial class App : System.Windows.Application
 
     private void HandleCaptureCompleted(CaptureResult capture)
     {
-        bool saved = false;
-        bool copied = false;
+        var no = Task.FromResult(false);
+        var saving = _settings.AutoSave ? ScreenshotStorageService.SaveInBackground(capture, _settings) : no;
+        var copying = _settings.AutoCopyToClipboard ? ScreenshotStorageService.CopyImageInBackground(capture) : no;
 
-        if (_settings.AutoSave)
-        {
-            try
-            {
-                ScreenshotStorageService.SaveToConfiguredFolder(capture, _settings);
-                saved = true;
-            }
-            catch { }
-        }
+        // Show the preview now; its message waits until the file and clipboard are really ready.
+        if (_overlayManager.ShowCapture(capture, _settings) is { } preview)
+            ConfirmCapture(preview, saving, copying);
+    }
 
-        if (_settings.AutoCopyToClipboard)
-        {
-            ScreenshotStorageService.CopyImageToClipboard(capture.Image);
-            copied = true;
-        }
-
-        string? toast = (copied, saved) switch
+    private static async void ConfirmCapture(QuickAccessOverlayWindow preview, Task<bool> saving, Task<bool> copying)
+    {
+        string? toast = (await copying, await saving) switch
         {
             (true, true) => "Copied & Saved",
             (true, false) => "Copied to clipboard",
@@ -328,12 +323,13 @@ public partial class App : System.Windows.Application
             _ => null
         };
 
-        _overlayManager.ShowCapture(capture, _settings, toast);
+        if (toast is not null)
+            preview.ShowToast(toast);
     }
 
     private void ApplyUpdatedSettings()
     {
-        _hotkeyHook.Configure(_settings);
+        _hookThread!.Wait(() => _hotkeyHook.Configure(_settings));
         _overlayManager.ReflowForSettings(_settings);
         if (_captureMenuItem is not null)
             _captureMenuItem.Text = $"Capture Region ({_settings.FormatHotkeyDisplay()})";
@@ -394,7 +390,9 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _recording?.Cancel();
-        _hotkeyHook?.Dispose();
+        _hookThread?.Wait(() => _hotkeyHook.Dispose());
+        _hookThread?.Dispose();
+        ScreenshotStorageService.Shutdown();
         if (_trayIcon is not null)
         {
             _trayIcon.Visible = false;

@@ -409,8 +409,7 @@ public partial class PinnedWindow : Window
         }
         else if (e.Key == Key.C && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
-            ScreenshotStorageService.CopyImageToClipboard(_capture.Image);
-            ShowStatus("Copied!");
+            CopyImage("Copied!");
             e.Handled = true;
         }
     }
@@ -443,11 +442,7 @@ public partial class PinnedWindow : Window
     private void ZoomOut_Click(object sender, RoutedEventArgs e) => SetTotalZoom(TotalZoom / 1.2);
     private void ZoomIn_Click(object sender, RoutedEventArgs e) => SetTotalZoom(TotalZoom * 1.2);
     private void ZoomReset_Click(object sender, RoutedEventArgs e) { _panX = 0; _panY = 0; SetTotalZoom(1.0); }
-    private void Copy_Click(object sender, RoutedEventArgs e)
-    {
-        ScreenshotStorageService.CopyImageToClipboard(_capture.Image);
-        ShowStatus("Copied!");
-    }
+    private void Copy_Click(object sender, RoutedEventArgs e) => CopyImage("Copied!");
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     // Context menu actions
@@ -480,10 +475,12 @@ public partial class PinnedWindow : Window
         ShowStatus(Topmost ? "Always on Top" : "Normal Window");
     }
 
-    private void MenuCopyImage_Click(object sender, RoutedEventArgs e)
+    private void MenuCopyImage_Click(object sender, RoutedEventArgs e) => CopyImage("Copied image!");
+
+    private async void CopyImage(string status)
     {
-        ScreenshotStorageService.CopyImageToClipboard(_capture.Image);
-        ShowStatus("Copied image!");
+        if (await ScreenshotStorageService.CopyImageInBackground(_capture))
+            ShowStatus(status);
     }
 
     private void MenuCopyFile_Click(object sender, RoutedEventArgs e)

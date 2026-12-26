@@ -23,7 +23,8 @@ public sealed class OverlayManager
     public IReadOnlyList<CaptureResult> RecentCaptures => _recentCaptures;
     public int ActivePinnedCount => _pinnedWindows.Count;
 
-    public void ShowCapture(CaptureResult capture, AppSettings settings, string? initialToast)
+    /// <summary>Adds the capture's preview card and returns it, or null when previews are turned off.</summary>
+    public QuickAccessOverlayWindow? ShowCapture(CaptureResult capture, AppSettings settings)
     {
         _lastSettings = settings;
         _recentCaptures.Insert(0, capture);
@@ -31,7 +32,7 @@ public sealed class OverlayManager
             _recentCaptures.RemoveAt(_recentCaptures.Count - 1);
 
         if (!settings.ShowQuickAccessOverlay)
-            return;
+            return null;
 
         // Keep the corner stack tidy (oldest dismisses when exceeding MaxStackedOverlays)
         while (_overlays.Count >= MaxStackedOverlays)
@@ -41,7 +42,7 @@ public sealed class OverlayManager
             oldest.Close();
         }
 
-        var overlay = new QuickAccessOverlayWindow(capture, settings, initialToast);
+        var overlay = new QuickAccessOverlayWindow(capture, settings);
         overlay.ZoomRequested += ov => ZoomFromCard(ov, settings);
         overlay.PinRequested += (ov, dropPos) => PinFromCard(ov, settings, dropPos);
         overlay.Dismissed += ov =>
@@ -55,6 +56,7 @@ public sealed class OverlayManager
         overlay.UpdateLayout();
 
         ReflowOverlays(settings, animate: true, newlyAdded: overlay);
+        return overlay;
     }
 
     public void ReflowForSettings(AppSettings settings)
