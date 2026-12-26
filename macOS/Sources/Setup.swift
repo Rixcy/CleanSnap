@@ -120,6 +120,7 @@ private struct SetupButton: ButtonStyle {
     }
 }
 
+@MainActor
 struct SetupView: View {
     @ObservedObject var model: SetupModel
     let firstRun: Bool

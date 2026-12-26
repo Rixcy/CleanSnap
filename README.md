@@ -10,7 +10,8 @@
 [![Latest Release](https://img.shields.io/github/v/release/Rixcy/CleanSnap?style=for-the-badge&color=0284C7&label=Download)](https://github.com/Rixcy/CleanSnap/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge)](LICENSE)
 
-**A fast, lightweight, native Windows and Mac screenshot tool, with Windows screen recording, inspired by CleanShot X.**  
+**A fast, lightweight, native Windows and Mac screenshot tool, with Windows screen recording, inspired by CleanShot X.**
+
 [Mac setup and shortcuts](#macos) · [Windows setup](#download--install)
 
 Instant `Win + Shift + S` (Windows) or `Control + Option + S` (Mac) region capture with crosshair guidelines & an 8× magnifier loupe, a Quick Access overlay in any screen corner with swipe-to-dismiss, drag-to-pin zoomable floating windows, and local MP4 video capture on Windows.
