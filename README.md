@@ -85,7 +85,7 @@ The script runs the capture model tests, builds both architectures, verifies the
 
 ### Auto-Save & System Tray
 - Saves automatically to `%USERPROFILE%\screenshots` (`C:\Users\<You>\screenshots`) by default — customizable to any folder in Settings, with configurable PNG/JPEG format and filename prefix.
-- Optional auto-copy to clipboard (writes both DIB and lossless PNG streams so pasted screenshots stay crisp everywhere).
+- Optional auto-copy puts a bitmap and lossless PNG on the clipboard. If you copy something else while CleanSnap saves a screenshot, the newer copy takes priority. Use **Copy Image** in Recent Captures to copy the screenshot again.
 - In Settings, enable **Hide Quick Access preview after paste (Ctrl+V)** to dismiss only the preview for the image still on the clipboard. The shortcut triggers dismissal even if the target app rejects the paste. Menu pastes leave previews open.
 - **Sharing a keyboard through [Deskflow](https://github.com/deskflow/deskflow)?** Turn on **Leave the shortcut to the other computer while Deskflow controls it** in Settings, so the same keys can take a screenshot there. This needs Deskflow's background service on this PC.
 - **Pasting Mac images on Windows** — CleanSnap recognizes the [bitmap format sent by Deskflow 1.27](https://github.com/deskflow/deskflow/issues/10368) that some apps cannot paste. For image-only copies marked by Deskflow, it keeps the original bitmap and adds a Windows-compatible version on the clipboard. It skips mixed copies such as images with text or files. If large images never arrive, check the [server's clipboard size limit](https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md#server).

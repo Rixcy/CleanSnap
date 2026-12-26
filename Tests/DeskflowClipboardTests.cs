@@ -7,6 +7,13 @@ static class DeskflowClipboardTests
 {
     public static void Run()
     {
+        // The image was queued at 10. A prior CleanSnap job wrote 11, then Deskflow supplied 12.
+        if (!ScreenshotStorageService.CanPublish(10, 10, null) ||
+            !ScreenshotStorageService.CanPublish(10, 11, 11) ||
+            ScreenshotStorageService.CanPublish(10, 12, 11) ||
+            ScreenshotStorageService.CanPublish(10, 12, null))
+            throw new Exception("A pending screenshot would overwrite a newer copy or skip a queued capture.");
+
         using var worker = new DispatcherThread("Deskflow test");
         worker.Wait(() =>
         {
