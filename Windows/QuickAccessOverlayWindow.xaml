@@ -113,7 +113,7 @@
         </Border.ContextMenu>
 
         <StackPanel>
-            <!-- Preview Thumbnail Container (drag to pin on screen; Ctrl+drag to drop file into apps) -->
+            <!-- Preview Thumbnail Container (drag into apps to drop image; Ctrl+drag to pin on screen) -->
             <Border x:Name="PreviewSurface"
                     Background="#FF0B0F17"
                     BorderBrush="#24FFFFFF"
@@ -122,11 +122,12 @@
                     MaxHeight="178"
                     MinHeight="96"
                     ClipToBounds="True"
-                    Cursor="SizeAll"
-                    ToolTip="Swipe toward screen edge to dismiss • Drag onto screen to pin &amp; zoom • Ctrl+drag to drop into apps • Right-click for actions"
+                    Cursor="Hand"
+                    ToolTip="Drag into apps to drop image • Swipe toward screen edge to dismiss • Ctrl+drag or double-click to pin • Right-click for actions"
                     MouseLeftButtonDown="PreviewSurface_MouseLeftButtonDown"
                     MouseMove="PreviewSurface_MouseMove"
-                    MouseLeftButtonUp="PreviewSurface_MouseLeftButtonUp">
+                    MouseLeftButtonUp="PreviewSurface_MouseLeftButtonUp"
+                    LostMouseCapture="PreviewSurface_LostMouseCapture">
                 <Grid>
                     <Image x:Name="PreviewImage"
                            Stretch="Uniform"
@@ -193,7 +194,7 @@
                                 Click="DeleteButton_Click"/>
                     </Grid>
 
-                    <!-- Drag-to-pin status banner while dragging inward -->
+                    <!-- Drag-to-pin status banner while Ctrl+dragging inward -->
                     <Border x:Name="DragPinHint"
                             Background="#E60284C7"
                             CornerRadius="6"
