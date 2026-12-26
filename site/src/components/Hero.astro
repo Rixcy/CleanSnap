@@ -1,0 +1,242 @@
+---
+import type { Release } from '../lib/release';
+import { REPO, megabytes } from '../lib/release';
+import Frame from './Frame.astro';
+import Loupe from './Loupe.astro';
+import Mark from './Mark.astro';
+
+interface Props {
+  release: Release;
+}
+const { release } = Astro.props;
+---
+
+<section class="hero" data-hero data-framed data-window>
+  <div class="meadow" aria-hidden="true"><div class="sheep"></div></div>
+
+  <header class="bar">
+    <a class="brand" href="/"><Mark size={34} />CleanSnap</a>
+    <nav aria-label="Page">
+      <a href="#shortcuts">Shortcuts</a>
+      <a href="#download">Download</a>
+      <a href={REPO}>GitHub</a>
+    </nav>
+  </header>
+
+  <div class="shot" data-shot>
+    <h1>Go on,<br />screenshot<br />this.</h1>
+    <p class="lede">
+      CleanSnap is a free screenshot tool for Windows.
+      <span class="for-mouse">It’s running on this page, so drag a box around anything you like.</span>
+      <span class="for-touch">It’s running on this page, so tap Capture and drag a box around anything you like.</span>
+    </p>
+    <div class="actions">
+      <a class="button" href={release.installer.url} data-download="installer">Download for Windows</a>
+      <button class="button quiet" type="button" data-capture>Capture this page</button>
+    </div>
+    <p class="fine">
+      Version <span data-version>{release.version}</span>, <span data-size="installer">{megabytes(release.installer.size)}</span>.
+      Windows 10 or 11. No admin rights, no account.
+    </p>
+    <div class="frame" data-frame data-overlay aria-hidden="true"><Frame /></div>
+  </div>
+
+  <p class="hint" data-overlay aria-hidden="true"><span>Drag to capture  •  Space for window  •  Hold Space to move  •  Esc to cancel</span></p>
+  <div class="rest" data-rest data-overlay aria-hidden="true"><Loupe /></div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100 * var(--vh) + 80px);
+    padding-bottom: 152px;
+    overflow: hidden;
+    isolation: isolate;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .meadow {
+    z-index: -1;
+  }
+
+  .sheep {
+    left: calc(50% + 205 * var(--px));
+    bottom: calc(136 * var(--px));
+  }
+
+  .bar {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px var(--gutter);
+    transition: color 0.3s;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 21px;
+    font-weight: 750;
+    font-stretch: 112%;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  nav {
+    display: flex;
+    gap: clamp(16px, 2.4vw, 32px);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  nav a {
+    text-decoration: none;
+  }
+
+  nav a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+
+  .shot {
+    position: relative;
+    align-self: flex-start;
+    margin: clamp(40px, calc(6 * var(--vh)), 72px) var(--gutter) 0;
+    padding: clamp(26px, 2.6vw, 42px) clamp(22px, 3vw, 46px) clamp(24px, 2.2vw, 34px);
+  }
+
+  h1 {
+    font-size: clamp(54px, min(9.1vw, calc(15.2 * var(--vh))), 156px);
+    line-height: 0.88;
+    letter-spacing: -0.035em;
+  }
+
+  .lede {
+    max-width: 31em;
+    margin-top: 1.35em;
+    font-weight: 500;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  .fine {
+    margin-top: 16px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .frame {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    transition: opacity 0.3s;
+    animation: drag-out 0.9s 0.3s var(--glide) backwards;
+  }
+
+  @keyframes drag-out {
+    from {
+      inset: 0 100% 100% 0;
+    }
+  }
+
+  /* The grass breaks up into the white of the next section. */
+  .hero::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 80px;
+    background: var(--cloud);
+    -webkit-mask: url('../assets/dissolve.png') bottom / 16px 80px repeat-x;
+    mask: url('../assets/dissolve.png') bottom / 16px 80px repeat-x;
+    image-rendering: pixelated;
+    pointer-events: none;
+  }
+
+  .hint {
+    position: absolute;
+    z-index: 3;
+    top: 21px;
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  .rest {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .hint,
+  .rest {
+    transition: opacity 0.2s;
+  }
+
+  :global(.js) .hero[data-framed] .bar {
+    color: #fff;
+  }
+
+  .hero:not([data-framed]) :is(.frame, .hint, .rest),
+  :global(html:not(.js)) :is(.frame, .hint, .rest) {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s, visibility 0s 0.3s;
+  }
+
+  :global(.capturing) .hero :is(.frame, .hint, .rest) {
+    display: none;
+  }
+
+  .for-touch,
+  :global(html:not(.js)) :is(.for-mouse, [data-capture]),
+  :global(.touch) :is(.for-mouse, .hint, .rest) {
+    display: none;
+  }
+
+  :global(.touch) .for-touch {
+    display: inline;
+  }
+
+  :global(.js:not(.touch)) .hero {
+    cursor: crosshair;
+  }
+
+  @media (max-width: 1100px) {
+    .hint {
+      display: none;
+    }
+  }
+
+  @media (max-width: 980px) {
+    .sheep {
+      left: 56%;
+      bottom: calc(80px + 34 * var(--px));
+    }
+  }
+
+  @media (max-width: 720px) {
+    nav a:not(:last-child),
+    .rest {
+      display: none;
+    }
+  }
+
+  /* As big as "screenshot" can be inside the frame. */
+  @media (max-width: 480px) {
+    h1 {
+      font-size: 12.9vw;
+    }
+  }
+</style>

@@ -1,0 +1,270 @@
+@font-face {
+  font-family: 'Mona Sans';
+  src: url('../../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+}
+
+:root {
+  /* The page */
+  --ink: #0b1120;
+  --ink-soft: #3b4862;
+  --cloud: #ffffff;
+  --mist: #edf6fd;
+  --rule: #cfdfec;
+  --moss: #1b5733;
+
+  /* CleanSnap's own interface. Used only where the page shows the app. */
+  --snap: #38bdf8;
+  --snap-deep: #0284c7;
+  --panel: #111827;
+  --slate: #1e293b;
+  --slate-rule: #334155;
+  --app: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --readout: Consolas, ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* One pixel of the drawings, and 1% of the window height (snapshots set their own). */
+  --px: 2px;
+  --vh: 1svh;
+
+  --gutter: clamp(20px, 5vw, 72px);
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+
+  font: 400 18px/1.55 'Mona Sans', 'Segoe UI', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--cloud);
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (min-width: 2561px) {
+  :root {
+    --px: 3px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2 {
+  font-stretch: 116%;
+  font-weight: 800;
+  line-height: 0.94;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(38px, 5.4vw, 72px);
+}
+
+h3 {
+  font-size: 20px;
+  font-weight: 700;
+  font-stretch: 106%;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+input {
+  accent-color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--snap-deep);
+  outline-offset: 3px;
+}
+
+.wrap {
+  width: min(100% - 2 * var(--gutter), 1240px);
+  margin-inline: auto;
+}
+
+.lede {
+  font-size: clamp(18px, 1.5vw, 21px);
+  line-height: 1.5;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 clamp(16px, 5vw, 24px);
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 650;
+  font-stretch: 104%;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.button:hover {
+  background: #24304d;
+}
+
+.button.quiet {
+  background: rgb(255 255 255 / 0.72);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.button.quiet:hover {
+  background: #fff;
+}
+
+.button.bright {
+  background: #fff;
+  color: var(--ink);
+}
+
+.button.bright:hover {
+  background: #dfeffb;
+}
+
+.button.outline {
+  background: rgb(7 12 31 / 0.55);
+  box-shadow: inset 0 0 0 1.5px #fff;
+}
+
+.button.outline:hover {
+  background: #21376b;
+}
+
+.try {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--mist);
+  font-size: 17px;
+  font-weight: 650;
+  font-stretch: 104%;
+  transition: background 0.15s;
+}
+
+.try:hover {
+  background: #d8eaf8;
+}
+
+.try[aria-disabled='true'] {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.meadow {
+  position: absolute;
+  inset: 0;
+  background: #2b84de url('../assets/meadow.png') center bottom / calc(1280 * var(--px)) auto no-repeat;
+  image-rendering: pixelated;
+}
+
+/* One strip: grazing, chewing, looking up, two steps of a walk, asleep. */
+.sheep {
+  position: absolute;
+  width: calc(40 * var(--px));
+  height: calc(28 * var(--px));
+  background: url('../assets/sheep.png') 0 0 / 600% 100%;
+  image-rendering: pixelated;
+  animation: graze 7s steps(1) infinite;
+}
+
+@keyframes graze {
+  0%, 12%, 24%, 36% { background-position-x: 0; }
+  6%, 18%, 30% { background-position-x: 20%; }
+  46%, 70% { background-position-x: 40%; }
+  76%, 88% { background-position-x: 0; }
+  82%, 94% { background-position-x: 20%; }
+}
+
+kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 1px 7px 2px;
+  border: 1px solid #a9bfd2;
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font: 500 14px/20px var(--app);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Things that only work with the script running. */
+html:not(.js) .for-js {
+  display: none;
+}
+
+.hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

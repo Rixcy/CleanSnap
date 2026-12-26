@@ -1,0 +1,27 @@
+---
+import type { ImageMetadata } from 'astro';
+import Icon from './Icon.astro';
+
+interface Props {
+  picture?: ImageMetadata;
+  alt?: string;
+}
+const { picture, alt = '' } = Astro.props;
+---
+
+<div class="card" role="group" aria-label="Capture preview">
+  <div class="face">
+    <img src={picture?.src} width={picture?.width} height={picture?.height} alt={alt} draggable="false" />
+    <span class="size">{picture && `${picture.width} × ${picture.height}`}</span>
+    <div class="actions">
+      <button type="button" class="word" data-do="copy" title="Copy image and close (Alt+click keeps this card)">Copy</button>
+      <button type="button" class="word" data-do="save" title="Save as a file">Save</button>
+      <button type="button" class="round" data-do="dismiss" title="Dismiss" aria-label="Dismiss"><Icon name="close" /></button>
+      <button type="button" class="round" data-do="pin" title="Pin to the screen" aria-label="Pin to the screen"><Icon name="pin" /></button>
+      <button type="button" class="round" data-do="folder" title="Show in folder" aria-label="Show in folder"><Icon name="folder" /></button>
+      <button type="button" class="round" data-do="delete" title="Delete" aria-label="Delete"><Icon name="trash" /></button>
+    </div>
+    <span class="flag"></span>
+    <span class="toast"></span>
+  </div>
+</div>

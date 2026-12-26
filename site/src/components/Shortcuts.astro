@@ -1,0 +1,150 @@
+---
+// Keys are written the way they are pressed; "+" joins keys held together, "/" means either.
+const groups: { title: string; rows: [string, string][] }[] = [
+  {
+    title: 'Anywhere in Windows',
+    rows: [
+      ['Win + Shift + S', 'Take a screenshot. You can change this one in Settings'],
+      ['Win + Shift + 5', 'Start a recording, or stop it'],
+    ],
+  },
+  {
+    title: 'On a pin',
+    rows: [
+      ['Scroll', 'Zoom, from 20% to 800%'],
+      ['Shift + scroll', 'Fade'],
+      ['Ctrl + scroll', 'Zoom inside the frame'],
+      ['Double-click', 'Switch between 100% and 200%'],
+      ['+ / - / 0', 'Zoom in, zoom out, back to 100%'],
+      ['Esc / Middle-click', 'Close it'],
+    ],
+  },
+  {
+    title: 'While you’re selecting',
+    rows: [
+      ['Space', 'Pick a window instead of an area'],
+      ['Hold Space', 'Move the selection'],
+      ['Shift', 'Keep it square'],
+      ['Arrow keys', 'Move the cursor 1 pixel, or 10 with Shift'],
+      ['C', 'Copy the color under the cursor as hex'],
+      ['Enter', 'Capture without letting go of the mouse'],
+      ['Esc / Right-click', 'Cancel'],
+    ],
+  },
+  {
+    title: 'On a preview',
+    rows: [
+      ['Drag it out', 'Pin it where you let go'],
+      ['Double-click', 'Pin it in the middle of the screen'],
+      ['Flick it at the edge', 'Put it away'],
+      ['Ctrl + drag', 'Drop the file into another app'],
+      ['Alt + click Copy', 'Copy it and keep the preview'],
+      ['Right-click', 'Copy the file path, open it, or show it in Explorer'],
+    ],
+  },
+];
+
+const parts = (keys: string) => keys.split(/( \+ | \/ )/);
+---
+
+<section id="shortcuts" class="shortcuts wrap" aria-labelledby="shortcuts-title" data-window>
+  <div class="top">
+    <h2 id="shortcuts-title">Every shortcut</h2>
+    <p>
+      While CleanSnap is running, <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> opens it instead of the Snipping Tool.
+      Quit CleanSnap and the Snipping Tool answers again.
+    </p>
+  </div>
+  <div class="groups">
+    {
+      groups.map(({ title, rows }) => (
+        <table>
+          <caption>{title}</caption>
+          <tbody>
+            {rows.map(([keys, does]) => (
+              <tr>
+                <th scope="row">{parts(keys).map((part, i) => (i % 2 ? <span class="join">{part.trim() === '/' ? ' or ' : ' + '}</span> : <kbd>{part === '-' ? '−' : part}</kbd>))}</th>
+                <td>{does}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .shortcuts {
+    padding-block: clamp(80px, 9vw, 140px);
+  }
+
+  .top {
+    display: grid;
+    gap: 20px 48px;
+    align-items: end;
+    margin-bottom: clamp(36px, 4vw, 60px);
+  }
+
+  .top p {
+    max-width: 32em;
+    line-height: 1.7;
+  }
+
+  .groups {
+    columns: 1;
+    column-gap: clamp(40px, 6vw, 96px);
+  }
+
+  table {
+    width: 100%;
+    margin-bottom: 44px;
+    border-collapse: collapse;
+    break-inside: avoid;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+
+  caption {
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--ink);
+    font-size: 20px;
+    font-weight: 700;
+    font-stretch: 106%;
+    text-align: left;
+  }
+
+  th,
+  td {
+    padding: 11px 0;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+    vertical-align: baseline;
+  }
+
+  th {
+    width: 44%;
+    padding-right: 16px;
+    font-weight: 400;
+  }
+
+  .join {
+    color: var(--ink-soft);
+    white-space: pre;
+  }
+
+  @media (min-width: 900px) {
+    .top {
+      grid-template-columns: 1.05fr 1fr;
+    }
+    .groups {
+      columns: 2;
+    }
+  }
+
+  @media (max-width: 420px) {
+    th {
+      width: 50%;
+    }
+  }
+</style>

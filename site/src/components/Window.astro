@@ -1,0 +1,19 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+// A plain window. data-window marks what Space can pick.
+interface Props extends HTMLAttributes<'div'> {
+  title: string;
+}
+const { title, class: name, ...rest } = Astro.props;
+---
+
+<div class:list={['window', name]} data-window {...rest}>
+  <div class="titlebar">
+    <span>{title}</span>
+    <svg width="66" height="10" viewBox="0 0 66 10" fill="none" stroke="currentColor" aria-hidden="true">
+      <path d="M0 5h9M28.5.5h9v9h-9zM57 .5l9 9M66 .5l-9 9"></path>
+    </svg>
+  </div>
+  <div class="inside"><slot /></div>
+</div>
