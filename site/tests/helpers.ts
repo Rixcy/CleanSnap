@@ -25,6 +25,15 @@ export async function drag(page: Page, from: { x: number; y: number }, to: { x: 
 /** The preview of the visitor's own capture, not the sample one further down the page. */
 export const preview = (page: Page): Locator => page.locator('[data-live-cards] .card').last();
 
+/** A pinned capture, or one that is open for a closer look. */
+export const pinned = (page: Page): Locator => page.getByRole('group', { name: 'Pinned capture' });
+
+/** A place on a preview to press, clear of its buttons. */
+export async function grip(card: Locator): Promise<{ x: number; y: number }> {
+  const { x, y, width } = (await card.boundingBox())!;
+  return { x: x + width / 2, y: y + 14 };
+}
+
 /** Accessibility problems on the page as it stands. The pinned design is a picture, faded on purpose. */
 export async function violations(page: Page): Promise<string[]> {
   const report = await new AxeBuilder({ page }).exclude('.design').analyze();

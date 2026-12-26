@@ -1,20 +1,19 @@
-import { clamp, copy, moveFocus, save, say, type Capture, type Point } from './capture';
+import { calm, claim, clamp, copy, moveFocus, save, say, type Capture, type Point } from './capture';
 import { carry } from './carry';
+import { Pin } from './pins';
 
 export type Corner = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
 
 interface Hooks {
-  pin(capture: Capture, at?: Point): void;
   /** Where the keyboard goes when there is no card for it. */
   home(): HTMLElement;
   /** Called when the last card has gone. */
   empty?(): void;
 }
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const template = document.querySelector<HTMLTemplateElement>('[data-card-template]')!;
 
-/** The corner of a screen where previews pile up, newest nearest the corner. */
+/** The corner of a screen where previews pile up, newest nearest the corner. Pins open on the screen around it. */
 export class Stack {
   readonly cards: Card[] = [];
   private corner: Corner = 'bottom-right';
@@ -22,7 +21,7 @@ export class Stack {
 
   constructor(
     readonly box: HTMLElement,
-    readonly hooks: Hooks,
+    private readonly hooks: Hooks,
   ) {
     new ResizeObserver(() => this.arrange(false)).observe(box);
   }
@@ -90,6 +89,7 @@ export class Stack {
 
 export class Card {
   private readonly face: HTMLElement;
+  private readonly picture: HTMLElement;
   private readonly flag: HTMLElement;
   private readonly note: HTMLElement;
   private home: Point = { x: 0, y: 0 };
@@ -103,10 +103,15 @@ export class Card {
     readonly element: HTMLElement,
   ) {
     this.face = element.querySelector('.face')!;
+    this.picture = element.querySelector('img')!;
+    // Small captures are blown up to fill the card, and tall ones stop at 174 pixels.
+    this.picture.style.width = `min(100%, ${(174 * capture.width) / capture.height}px)`;
     this.flag = element.querySelector('.flag')!;
     this.note = element.querySelector('.toast')!;
     element.querySelector('.size')!.textContent = `${capture.width} × ${capture.height}`;
     this.face.addEventListener('pointerdown', (event) => this.press(event));
+    // The browser would take the keyboard away from the pin that a double-click has just opened.
+    this.face.addEventListener('mousedown', (event) => this.element.inert && event.preventDefault());
     this.face.addEventListener('contextmenu', (event) => event.ctrlKey && event.preventDefault());
     this.face.addEventListener('click', (event) => {
       const button = (event.target as Element).closest<HTMLElement>('[data-do]');
@@ -182,7 +187,26 @@ export class Card {
   private pin(at?: Point): void {
     if (this.element.inert) return;
     this.close();
-    this.stack.hooks.pin(this.capture, at);
+    this.open({ at });
+  }
+
+  private open(how: { at?: Point; large?: boolean }): void {
+    const { box } = this.stack;
+    Pin.show(box.parentElement!, this.capture, () => this.stack.refocus(), { from: this.picture.getBoundingClientRect(), ...how });
+  }
+
+  /** Drags the file itself. The card stays in its corner until something takes it. */
+  private async carry(event: PointerEvent): Promise<void> {
+    this.element.classList.add('dragging');
+    const end = await carry(this.capture, event);
+    this.element.classList.remove('dragging');
+    if (end === 'taken') this.close();
+    if (end === 'outside') this.toast('In the app, this drops the file there');
+    if (end !== 'refused') return;
+    // A finger has no Ctrl key, but it can reach the buttons.
+    const finger = event.pointerType !== 'mouse';
+    if (finger) this.element.classList.add('open');
+    this.toast(finger ? 'Tap the pin to keep it here' : 'Hold Ctrl to pin it here');
   }
 
   private at({ x, y }: Point, opacity = 1): void {
@@ -195,7 +219,7 @@ export class Card {
     this.flag.textContent = text;
   }
 
-  /** One press can become a flick at the edge, a pin, a file for another app, or a tap. */
+  /** One press can become a flick at the edge, a file for another app, a pin with Ctrl held, or a click. The first 8 pixels decide. */
   private press(down: PointerEvent): void {
     if (this.element.inert || down.button !== 0 || (down.target as Element).closest('button')) return;
     // Copying puts the preview away, but not out of someone's hand.
@@ -210,8 +234,7 @@ export class Card {
     let speed = 0;
     let dx = 0;
     let dy = 0;
-    let held = false;
-    let swiping = false;
+    let drag: 'dismiss' | 'pin' | undefined;
 
     const release = () => {
       done.abort();
@@ -223,28 +246,34 @@ export class Card {
       if (event.pointerId !== down.pointerId) return;
       dx = event.clientX - down.clientX;
       dy = event.clientY - down.clientY;
-      if (!held && event.ctrlKey && Math.hypot(dx, dy) > 6) {
-        release();
-        return carry(this.capture, event);
+      const push = dx * side;
+      if (!drag) {
+        if (Math.hypot(dx, dy) < 8) return;
+        claim(this.face, event, dx, dy);
+        this.pressedAt = -Infinity;
+        // A Mac has Command where Windows has Ctrl.
+        if (event.ctrlKey || event.metaKey) drag = 'pin';
+        else if (push > Math.abs(dy) * 0.75) drag = 'dismiss';
+        else {
+          release();
+          return void this.carry(event);
+        }
+        this.element.classList.add('held', 'dragging');
       }
-      held ||= Math.hypot(dx, dy) > 8;
-      if (!held) return;
-      this.element.classList.add('held', 'dragging');
 
       const seconds = (event.timeStamp - last.at) / 1000;
       if (seconds > 0.004) {
         speed = ((event.clientX - last.x) / seconds) * side;
         last = { x: event.clientX, at: event.timeStamp };
       }
-      const push = dx * side;
-      swiping = push > 14 && push > Math.abs(dy) * 0.75;
-      if (swiping) {
-        this.at({ x: this.home.x + dx, y: this.home.y + dy * 0.2 }, clamp(1 - push / 200, 0.35, 1));
-        this.hint('dismiss', push < 44 ? '' : side > 0 ? 'Release to dismiss →' : '← Release to dismiss');
+      if (drag === 'dismiss') {
+        const out = Math.max(0, push);
+        this.at({ x: this.home.x + out * side, y: this.home.y + dy * 0.2 }, clamp(1 - out / 200, 0.35, 1));
+        this.hint('dismiss', out < 44 ? '' : side > 0 ? 'Release to dismiss →' : '← Release to dismiss');
       } else {
+        const far = Math.hypot(dx, dy) > 36;
         this.at({ x: this.home.x + dx, y: this.home.y + dy });
-        if (Math.hypot(dx, dy) > 36) this.hint('pin', 'Release to pin here');
-        else this.hint('');
+        this.hint(far ? 'pin' : '', far ? 'Release to pin here' : '');
       }
     }, listen);
 
@@ -252,12 +281,14 @@ export class Card {
       if (event.pointerId !== down.pointerId) return;
       release();
       const push = dx * side;
-      if (!held) {
+      if (!drag) {
+        // A finger can't hover, so its tap shows the buttons instead.
         if (event.pointerType !== 'mouse') this.element.classList.toggle('open');
-      } else if (swiping && (push >= 48 || (push >= 20 && speed >= 380))) {
+        else if (!this.element.inert) this.open({ large: true });
+      } else if (drag === 'dismiss' && (push >= 48 || (push >= 20 && speed >= 380))) {
         say('Dismissed');
         this.close(true);
-      } else if (!swiping && push < 10 && Math.hypot(dx, dy) > 36) {
+      } else if (drag === 'pin' && push < 10 && Math.hypot(dx, dy) > 36) {
         this.pin({ x: this.home.x + dx, y: this.home.y + dy });
       } else {
         this.at(this.home);

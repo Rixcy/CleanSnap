@@ -18,6 +18,7 @@ const corners = [
     <p class="lede">
       By the time you let go of the mouse, the capture is on your clipboard and saved as a PNG.
       A preview slides into the corner in case you want more from it, and stays until you send it away.
+      Click it for a closer look.
     </p>
   </div>
 
@@ -30,7 +31,6 @@ const corners = [
     <div class="cards" data-stage-cards><Card picture={capture} alt="A sheep looking up from a green hill" /></div>
     <div class="pointer" data-pointer data-overlay aria-hidden="true" hidden>
       <svg width="20" height="28" viewBox="0 0 20 28"><path d="M1.5 1.5v20l4.8-4.5 3.2 7.6 3.6-1.5-3.2-7.4h6.6z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"></path></svg>
-      <kbd>Ctrl</kbd>
     </div>
   </div>
 
@@ -44,7 +44,7 @@ const corners = [
       <p>The preview goes. The saved file stays.</p>
     </div>
     <div class="for-js">
-      <button class="try" type="button" data-try="drop"><Icon name="play" />Hold Ctrl and drag it</button>
+      <button class="try" type="button" data-try="drop"><Icon name="play" />Drag it into an app</button>
       <p>The file goes along, into a chat, an email or a browser tab.</p>
     </div>
     <fieldset class="for-js">
@@ -145,17 +145,6 @@ const corners = [
     left: 0;
     filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
     pointer-events: none;
-  }
-
-  .pointer kbd {
-    position: absolute;
-    top: -24px;
-    left: 14px;
-    opacity: 0;
-  }
-
-  .pointer:global(.ctrl) kbd {
-    opacity: 1;
   }
 
   .tries {

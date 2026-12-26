@@ -1,4 +1,4 @@
-import { crop, fileName, moveFocus, say, type Capture, type Point } from './capture';
+import { calm, crop, fileName, moveFocus, say, type Capture, type Point } from './capture';
 import { Stack, type Corner } from './cards';
 import { label } from './overlay';
 import { Pin } from './pins';
@@ -6,7 +6,6 @@ import { snapshot } from './snapshot';
 
 const find = <T extends Element = HTMLElement>(selector: string, within: ParentNode = document) => within.querySelector<T>(selector)!;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The desktop with a preview in its corner. */
 export function cornerStage(live: Stack): void {
@@ -27,12 +26,7 @@ export function cornerStage(live: Stack): void {
     scale: 1,
     blob: async () => (await fetch(picture.src)).blob(),
   };
-  let pin: Pin | undefined;
   const stack = new Stack(box, {
-    pin(capture, at) {
-      pin?.close();
-      pin = Pin.show(stage, capture, at, () => stack.refocus());
-    },
     home: () => tries[0],
     empty: () => setTimeout(() => stack.cards.length || stack.add(sample, picture.alt), 1200),
   });
@@ -62,10 +56,8 @@ export function cornerStage(live: Stack): void {
   });
 
   // The buttons perform each gesture with a drawn cursor, through the code a real mouse would use.
-  const fire = (target: EventTarget, type: string, { x, y }: Point, ctrlKey: boolean) =>
-    target.dispatchEvent(
-      new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, ctrlKey, pointerId: 4242, pointerType: 'mouse' }),
-    );
+  const fire = (target: EventTarget, type: string, { x, y }: Point) =>
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 4242, pointerType: 'mouse' }));
   const centerOf = (element: Element): Point => {
     const { x, y, width, height } = element.getBoundingClientRect();
     return { x: x + width / 2, y: y + height / 2 };
@@ -91,12 +83,12 @@ export function cornerStage(live: Stack): void {
       requestAnimationFrame(tick);
     });
 
-  const drag = async (face: Element, from: Point, target: () => Point, ms: number, ctrl: boolean) => {
-    fire(face, 'pointerdown', from, ctrl);
+  const drag = async (face: Element, from: Point, target: () => Point, ms: number, hold: number) => {
+    fire(face, 'pointerdown', from);
     await wait(180);
-    await glide(from, target, ms, (at) => fire(window, 'pointermove', at, ctrl));
-    await wait(ctrl ? 260 : 60);
-    fire(window, 'pointerup', target(), ctrl);
+    await glide(from, target, ms, (at) => fire(window, 'pointermove', at));
+    await wait(hold);
+    fire(window, 'pointerup', target());
   };
 
   const perform = async (what: string) => {
@@ -106,7 +98,6 @@ export function cornerStage(live: Stack): void {
     const center = centerOf(face);
     const rest = { x: center.x + 34, y: center.y + 40 };
     const outside = { x: center.x + (stack.right ? -230 : 230), y: center.y - 90 };
-    arrow.classList.toggle('ctrl', what === 'drop');
     show(outside);
     arrow.hidden = false;
     await glide(outside, () => rest, 620);
@@ -119,10 +110,10 @@ export function cornerStage(live: Stack): void {
       element.classList.remove('open');
     } else if (what === 'flick') {
       await wait(200);
-      await drag(face, rest, () => ({ x: rest.x + (stack.right ? 130 : -130), y: rest.y - 6 }), 240, false);
+      await drag(face, rest, () => ({ x: rest.x + (stack.right ? 130 : -130), y: rest.y - 6 }), 240, 60);
     } else {
       await wait(400);
-      await drag(face, rest, () => centerOf(answer), 1000, true);
+      await drag(face, rest, () => centerOf(answer), 1000, 260);
     }
     await wait(500);
     arrow.hidden = true;

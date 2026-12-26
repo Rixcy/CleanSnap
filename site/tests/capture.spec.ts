@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { difference, drag, open, picture, preview, screen, violations } from './helpers';
+import { difference, drag, grip, open, picture, pinned, preview, screen, violations } from './helpers';
 
 test.beforeEach(({ page }) => open(page));
 
@@ -186,7 +186,8 @@ test('the keyboard is never left nowhere, or on a button that is off screen', as
 
   await take();
   await preview(page).getByRole('button', { name: 'Pin to the screen' }).press('Enter');
-  await expect(page.getByRole('group', { name: 'Pinned capture' })).toBeFocused();
+  await expect(pinned(page)).toBeFocused();
+  await expect(pinned(page)).toHaveCSS('outline-style', 'solid');
   await page.keyboard.press('Escape');
   await expect(button).toBeFocused();
 
@@ -239,15 +240,17 @@ test('a preview that is grabbed right after Copy stays, and its pin copies with 
   await card.hover();
   await card.getByRole('button', { name: 'Copy' }).click();
   await expect(card.locator('.toast')).toHaveText('Copied to clipboard');
-  const box = (await card.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + 12);
+  const { x, y } = await grip(card);
+  await page.keyboard.down('Control');
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(box.x - 200, box.y - 100, { steps: 4 });
+  await page.mouse.move(x - 350, y - 110, { steps: 4 });
   await page.waitForTimeout(1200);
   await expect(card).toBeVisible();
   await page.mouse.up();
+  await page.keyboard.up('Control');
 
-  const pin = page.getByRole('group', { name: 'Pinned capture' });
+  const pin = pinned(page);
   await expect(pin).toBeFocused();
   await page.evaluate(() => navigator.clipboard.writeText('something else'));
   await page.keyboard.press('Control+c');
@@ -262,42 +265,100 @@ test('says so when the browser has no clipboard', async ({ page }) => {
   await preview(page).getByRole('button', { name: 'Copy' }).press('Enter');
   await expect(preview(page).locator('.toast')).toHaveText('Copying is blocked here. Save works.');
   await preview(page).getByRole('button', { name: 'Pin to the screen' }).press('Enter');
-  const pin = page.getByRole('group', { name: 'Pinned capture' });
+  const pin = pinned(page);
   await pin.getByRole('button', { name: 'Copy' }).press('Enter');
   await expect(pin.locator('.status')).toHaveText('Copying is blocked here');
 });
 
-test('a preview can be flicked away, dragged out as a pin, or dropped into the chat', async ({ page }) => {
-  const box = () => preview(page).boundingBox().then((area) => ({ x: area!.x + area!.width / 2, y: area!.y + 20 }));
+test('a preview can be flicked away, pinned with Ctrl, or dropped into the chat', async ({ page }) => {
+  const card = preview(page);
+  const take = async () => {
+    await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });
+    await expect(card).toBeVisible();
+    return grip(card);
+  };
 
-  await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });
-  await expect(preview(page)).toBeVisible();
-  const first = await box();
+  const first = await take();
   await drag(page, first, { x: first.x + 90, y: first.y });
-  await expect(preview(page)).toHaveCount(0);
+  await expect(card).toHaveCount(0);
 
-  await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });
-  await expect(preview(page)).toBeVisible();
-  const second = await box();
+  const second = await take();
+  await page.keyboard.down('Control');
   await drag(page, second, { x: second.x - 400, y: second.y - 200 });
-  const pin = page.getByRole('group', { name: 'Pinned capture' });
-  await expect(pin).toBeFocused();
-  await expect(pin.getByRole('img')).toHaveAccessibleName('Your pinned capture, 300 by 200 pixels');
+  await page.keyboard.up('Control');
+  await expect(card).toHaveCount(0);
+  await expect(pinned(page)).toBeFocused();
+  await expect(pinned(page).getByRole('img')).toHaveAccessibleName('Your pinned capture, 300 by 200 pixels');
   await page.keyboard.press('Escape');
-  await expect(pin).toHaveCount(0);
+  await expect(pinned(page)).toHaveCount(0);
 
-  await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });
-  await expect(preview(page)).toBeVisible();
+  await take();
   const chat = page.locator('[data-chat]');
   await chat.scrollIntoViewIfNeeded();
   // The preview moves up to make room for this button.
   await expect(page.locator('[data-tray]')).toBeVisible();
-  const [third, target] = [await box(), (await chat.boundingBox())!];
-  await page.keyboard.down('Control');
+  const [third, target] = [await grip(card), (await chat.boundingBox())!];
   await drag(page, third, { x: target.x + 150, y: target.y + 200 });
-  await page.keyboard.up('Control');
   await expect(chat.getByAltText('Your capture')).toBeVisible();
   await expect(chat).toContainText('Is Brian in it?');
+  await expect(card).toHaveCount(0);
+});
+
+test('a click opens a preview large and leaves it in its corner, and a double-click pins it', async ({ page }) => {
+  const [card, pin] = [preview(page), pinned(page)];
+  await drag(page, { x: 200, y: 200 }, { x: 320, y: 260 });
+  await expect(card.locator('.size')).toHaveText('120 × 60');
+  const { x, y } = await grip(card);
+  const [before, thumbnail] = [(await card.boundingBox())!, (await card.locator('img').boundingBox())!];
+
+  await page.mouse.click(x, y);
+  await expect(pin).toBeFocused();
+  // Only someone using the keyboard needs the ring.
+  await expect(pin).toHaveCSS('outline-style', 'none');
+  expect((await pin.locator('img').boundingBox())!.width).toBeCloseTo(thumbnail.width * 2, 0);
+  expect(await card.boundingBox()).toEqual(before);
+
+  // Another click uses the same one. The first has to be too old to make this a double-click.
+  await page.waitForTimeout(400);
+  await page.mouse.click(x, y);
+  await expect(pin).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(pin).toHaveCount(0);
+  await expect(card).toBeVisible();
+
+  await page.waitForTimeout(400);
+  await page.mouse.dblclick(x, y);
+  await expect(card).toHaveCount(0);
+  await expect(pin).toHaveCount(1);
+  await expect(pin).toBeFocused();
+});
+
+test('a file that nothing takes goes back to its corner, which says how to pin it', async ({ page }) => {
+  const card = preview(page);
+  await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });
+  await expect(card).toBeVisible();
+  const from = await grip(card);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(700, 300, { steps: 6 });
+  await expect(page.locator('.ghost')).toBeVisible();
+  await expect(page.locator('h1')).toHaveCSS('cursor', 'no-drop');
+  // Ctrl is too late now. The app decides in the first 8 pixels too.
+  await page.keyboard.down('Control');
+  await page.mouse.move(700, 310);
+  await page.mouse.up();
+  await page.keyboard.up('Control');
+  await expect(card.locator('.toast')).toHaveText('Hold Ctrl to pin it here');
+  await expect(page.locator('.ghost')).toHaveCount(0);
+  await expect(page.locator('h1')).toHaveCSS('cursor', 'crosshair');
+  await expect(pinned(page)).toHaveCount(0);
+
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(700, 300, { steps: 6 });
+  await page.mouse.move(700, -40);
+  await page.mouse.up();
+  await expect(card.locator('.toast')).toHaveText('In the app, this drops the file there');
 });
 
 test('the capture, its preview and a pin have no accessibility violations', async ({ page }) => {
@@ -307,14 +368,17 @@ test('the capture, its preview and a pin have no accessibility violations', asyn
   await expect(preview(page)).toBeVisible();
   expect(await violations(page)).toEqual([]);
   await preview(page).getByRole('button', { name: 'Pin to the screen' }).press('Enter');
-  await expect(page.getByRole('group', { name: 'Pinned capture' })).toBeFocused();
+  await expect(pinned(page)).toBeFocused();
   expect(await violations(page)).toEqual([]);
 });
 
 test('the corner demos do what their buttons say', async ({ page }) => {
   const stage = page.locator('[data-stage]');
-  await page.getByRole('button', { name: 'Hold Ctrl and drag it' }).click();
+  await page.getByRole('button', { name: 'Drag it into an app' }).click();
+  // An app that takes the file sends its preview away, and the demo brings another.
+  await expect(stage.locator('.card')).toHaveCount(0);
   await expect(stage).toContainText('That’s Brian. He does this.');
+  await expect(stage.locator('.card')).toHaveCount(1);
 
   const flick = page.getByRole('button', { name: 'Flick it at the edge' });
   await expect(flick).not.toHaveAttribute('aria-disabled', 'true');
@@ -335,7 +399,7 @@ test('the drag demo still lands when the page scrolls on the way', async ({ page
   await stage.scrollIntoViewIfNeeded();
   await page.evaluate(() => scrollBy(0, 200));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.getByRole('button', { name: 'Hold Ctrl and drag it' }).click();
+  await page.getByRole('button', { name: 'Drag it into an app' }).click();
   await expect(page.locator('.ghost')).toBeVisible();
   await page.mouse.wheel(0, -300);
   await expect(stage).toContainText('That’s Brian. He does this.');

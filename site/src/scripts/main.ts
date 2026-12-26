@@ -2,18 +2,15 @@ import { say, type Capture } from './capture';
 import { Stack } from './cards';
 import { downloads } from './download';
 import { select, type Start } from './overlay';
-import { Pin } from './pins';
 import { rest, start } from './rest';
 import { cornerStage, pinStage, windowStage } from './stages';
 
-const layer = document.querySelector<HTMLElement>('[data-layer]')!;
 const button = document.querySelector<HTMLElement>('[data-hero] [data-capture]')!;
 const tray = document.querySelector<HTMLElement>('[data-tray]')!;
 const notice = document.querySelector<HTMLElement>('[data-notice]')!;
 const touch = document.documentElement.classList.contains('touch');
 
 const live = new Stack(document.querySelector<HTMLElement>('[data-live-cards]')!, {
-  pin: (capture, at) => void Pin.show(layer, capture, at, () => live.refocus()),
   // The floating button shows whenever the first one is off screen.
   home: () => (tray.hidden ? button : tray),
 });
