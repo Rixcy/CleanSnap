@@ -27,6 +27,9 @@ public sealed class AppSettings
     public bool HotkeyShift { get; set; } = true;
     public int HotkeyVirtualKey { get; set; } = 0x53; // 'S'
 
+    // Leave the screenshot shortcut to the other computer while Deskflow is controlling it
+    public bool ShareHotkeyWithDeskflow { get; set; }
+
     public static string DefaultSaveFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "screenshots");
 
