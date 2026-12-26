@@ -44,6 +44,7 @@ public partial class SettingsWindow : Window
 
         UpdateHotkeyPreview();
 
+        ShareHotkeyCheck.IsChecked = _settings.ShareHotkeyWithDeskflow;
         SaveFolderTextBox.Text = _settings.SaveFolder;
         PrefixTextBox.Text = _settings.FileNamePrefix;
         FormatComboBox.SelectedIndex = _settings.ImageFormat.Equals("JPEG", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
@@ -220,6 +221,7 @@ public partial class SettingsWindow : Window
         _settings.HotkeyAlt = _pendingAlt;
         _settings.HotkeyShift = _pendingShift;
         _settings.HotkeyVirtualKey = _pendingVk;
+        _settings.ShareHotkeyWithDeskflow = ShareHotkeyCheck.IsChecked == true;
 
         _settings.SaveFolder = string.IsNullOrWhiteSpace(SaveFolderTextBox.Text)
             ? AppSettings.DefaultSaveFolder
