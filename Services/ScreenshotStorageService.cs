@@ -13,11 +13,19 @@ public static class ScreenshotStorageService
     // Encoding and copying a full screen can take most of a second. One thread does both, so the UI
     // stays free, files get distinct names and the newest copy is the one left on the clipboard.
     private static readonly Lazy<DispatcherThread> Worker = new(() => new DispatcherThread("Save and copy"));
+    private static DeskflowClipboard? _deskflow;
+
+    internal static void Start() => Worker.Value.Wait(() =>
+    {
+        _deskflow = DeskflowClipboard.Listen();
+    });
 
     /// <summary>Finishes pending saves and copies. Call once, when the app exits.</summary>
     internal static void Shutdown()
     {
-        if (Worker.IsValueCreated) Worker.Value.Dispose();
+        if (!Worker.IsValueCreated) return;
+        Worker.Value.Wait(() => _deskflow?.Dispose());
+        Worker.Value.Dispose();
     }
 
     /// <summary>Starts saving and returns at once. The result is false if the file could not be written.</summary>
@@ -148,20 +156,30 @@ public static class ScreenshotStorageService
         return data;
     }
 
-    /// <summary>Starts copying and returns at once. The result is false if the clipboard stayed locked.</summary>
+    /// <summary>Returns false if copying failed or another application copied something newer.</summary>
     public static Task<bool> CopyImageInBackground(CaptureResult capture) =>
-        Worker.Value.Run(() => CopyImageToClipboard(capture));
+        CopyImageInBackground(capture, NativeMethods.GetClipboardSequenceNumber());
 
-    private static bool CopyImageToClipboard(CaptureResult capture)
+    internal static Task<bool> CopyImageInBackground(CaptureResult capture, uint requestedAt) =>
+        Worker.Value.Run(() => CopyImageToClipboard(capture, requestedAt));
+
+    // Two captures can queue against the same clipboard. Let the newer one replace the first.
+    internal static bool CanPublish(uint requestedAt, uint current, uint? lastImage) =>
+        current == requestedAt || current == lastImage;
+
+    private static bool CopyImageToClipboard(CaptureResult capture, uint requestedAt)
     {
+        bool StillCurrent() => CanPublish(requestedAt, NativeMethods.GetClipboardSequenceNumber(), _copied?.ClipboardSequence);
+        if (!StillCurrent()) return false;
         try
         {
             var data = CreateImageDataObject(capture);
+            if (!StillCurrent()) return false;
             System.Windows.Clipboard.SetDataObject(data, true);
         }
         catch
         {
-            // Clipboard can occasionally be locked by another process; retry once
+            if (!StillCurrent()) return false;
             try { System.Windows.Clipboard.SetImage(capture.Image); } catch { return false; }
         }
 

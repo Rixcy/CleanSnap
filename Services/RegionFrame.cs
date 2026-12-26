@@ -79,14 +79,6 @@ internal sealed class RegionFrame : IDisposable
         }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct BitmapInfoHeader
-    {
-        public int Size, Width, Height;
-        public ushort Planes, BitCount;
-        public int Compression, SizeImage, XPelsPerMeter, YPelsPerMeter, ClrUsed, ClrImportant;
-    }
-
     [DllImport("gdi32.dll")]
     private static extern nint CreateDIBSection(nint dc, ref BitmapInfoHeader info, uint usage,
         out nint bits, nint section, uint offset);

@@ -27,7 +27,9 @@ CleanSnap runs locally on Windows and Mac. No accounts, uploads, or tracking.
 
 ## Windows
 
-[Download the installer or portable ZIP](https://github.com/Rixcy/CleanSnap/releases/latest). Press `Win + Shift + S` for a screenshot or `Win + Shift + 5` to record a silent MP4. Drag to select an area, or tap `Space` to pick a window.
+[Download the installer or portable ZIP](https://github.com/Rixcy/CleanSnap/releases/latest). Press `Win + Shift + S` for a screenshot or `Win + Shift + 5` to record a silent MP4. Drag to select an area, or tap `Space` to capture a window, including parts covered by other windows.
+
+CleanSnap makes affected [Deskflow Mac image copies](https://github.com/deskflow/deskflow/issues/10368) pasteable on Windows when the clipboard contains only a Deskflow-marked image. If you copy something while a screenshot saves, the newer copy takes priority.
 
 ## macOS
 

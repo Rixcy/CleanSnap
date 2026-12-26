@@ -46,6 +46,7 @@ public partial class App : System.Windows.Application
         _settings = AppSettings.Load();
         _settings.EnsureSaveFolder();
         _overlayManager = new OverlayManager();
+        ScreenshotStorageService.Start();
 
         _hotkeyHook = new GlobalHotkeyHook();
         _hotkeyHook.Configure(_settings);
@@ -250,8 +251,11 @@ public partial class App : System.Windows.Application
             if (record)
                 await RecordAsync(target.Value);
             else
-                HandleCaptureCompleted(screenshot ?? await ScreenCaptureService.CaptureWindowAsync(
-                    target.Value.Window, _settings.AutoCorrectColors));
+            {
+                uint? copyAt = _settings.AutoCopyToClipboard ? NativeMethods.GetClipboardSequenceNumber() : null;
+                screenshot ??= await ScreenCaptureService.CaptureWindowAsync(target.Value.Window, _settings.AutoCorrectColors);
+                HandleCaptureCompleted(screenshot, copyAt);
+            }
         }
         catch (Exception ex)
         {
@@ -320,11 +324,11 @@ public partial class App : System.Windows.Application
         _trayIcon!.Text = "CleanSnap — Saving recording…";
     }
 
-    private void HandleCaptureCompleted(CaptureResult capture)
+    private void HandleCaptureCompleted(CaptureResult capture, uint? copyAt)
     {
         var no = Task.FromResult(false);
         var saving = _settings.AutoSave ? ScreenshotStorageService.SaveInBackground(capture, _settings) : no;
-        var copying = _settings.AutoCopyToClipboard ? ScreenshotStorageService.CopyImageInBackground(capture) : no;
+        var copying = copyAt.HasValue ? ScreenshotStorageService.CopyImageInBackground(capture, copyAt.Value) : no;
 
         // Show the preview now; its message waits until the file and clipboard are really ready.
         if (_overlayManager.ShowCapture(capture, _settings) is { } preview)
