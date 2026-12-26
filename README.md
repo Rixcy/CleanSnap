@@ -85,7 +85,7 @@ Grab the latest release from the [**Releases page**](https://github.com/Rixcy/Cl
 ## Build from Source
 
 ### Requirements
-- Windows 10 or Windows 11 (x64)
+- Windows 10 version 2004 or later, or Windows 11 (x64)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ```powershell
@@ -96,7 +96,7 @@ dotnet build -c Release
 
 Run the compiled app:
 ```powershell
-.\bin\Release\net8.0-windows\CleanSnap.exe
+.\bin\Release\net8.0-windows10.0.19041.0\CleanSnap.exe
 ```
 
 ### Publish a self-contained single-file executable

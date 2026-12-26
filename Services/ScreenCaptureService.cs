@@ -109,11 +109,24 @@ public static class ScreenCaptureService
         int stride = w * 4;
         var cropPixels = new byte[stride * h];
         cropped.CopyPixels(cropPixels, stride, 0);
+        return CreateCapture(cropPixels, w, h, autoCorrectColors);
+    }
+
+    internal static async Task<CaptureResult> CaptureWindowAsync(nint hwnd, bool autoCorrectColors)
+    {
+        using var window = new WindowCapture(hwnd, includeCursor: false);
+        var pixels = await window.ReadAsync(CancellationToken.None)
+            ?? throw new InvalidOperationException("The window is no longer available. Select it again.");
+        return CreateCapture(pixels, window.Size.Width, window.Size.Height, autoCorrectColors);
+    }
+
+    private static CaptureResult CreateCapture(byte[] cropPixels, int w, int h, bool autoCorrectColors)
+    {
         if (autoCorrectColors)
             ColorCorrection.Apply(cropPixels);
 
         var standalone = BitmapSource.Create(
-            w, h, 96.0, 96.0, PixelFormats.Bgra32, null, cropPixels, stride);
+            w, h, 96.0, 96.0, PixelFormats.Bgra32, null, cropPixels, w * 4);
         standalone.Freeze();
 
         return new CaptureResult
