@@ -14,6 +14,7 @@ public partial class CaptureOverlayWindow : Window
     private const int LoupePatchSize = 17; // 17x17 physical pixels centered on cursor
 
     private static readonly SolidColorBrush HoverVeilBrush = CreateFrozenBrush(52, 0, 0, 0);
+    private static readonly SolidColorBrush WindowTint = CreateFrozenBrush(40, 56, 189, 248);
     private static readonly SolidColorBrush DragVeilBrush = CreateFrozenBrush(128, 0, 0, 0);
 
     private readonly VirtualScreenSnapshot _snapshot;
@@ -34,7 +35,7 @@ public partial class CaptureOverlayWindow : Window
     private readonly List<CaptureTarget> _windows = WindowPicker.Snapshot();
     private readonly bool _recording;
     private CaptureTarget? _hovered;
-    private bool _windowPressed;
+    private nint _pressedWindow;
     private System.Windows.Point _dragStartDip;
     private System.Windows.Point _currentDip;
     private bool _framePending;
@@ -107,9 +108,10 @@ public partial class CaptureOverlayWindow : Window
     private void PositionHintBanner()
     {
         string action = _recording ? "record" : "capture";
+        string tip = _recording ? $"  •  {CaptureShortcut.RecordLabel} to stop" : "  •  C for hex";
         HintText.Text = _mode.PickingWindow
-            ? $"Click a window to {action}  •  Space for region  •  Esc to cancel"
-            : $"Drag to {action}  •  Space for window  •  Hold Space to move  •  Shift for square  •  C for hex  •  Esc to cancel";
+            ? $"Click a window to {action}  •  Space for region{tip}  •  Esc to cancel"
+            : $"Drag to {action}  •  Space for window  •  Hold Space to move  •  Shift for square{tip}  •  Esc to cancel";
         HintBanner.MaxWidth = Math.Max(1, SystemParameters.PrimaryScreenWidth - 24);
         HintBanner.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
         double bannerWidth = HintBanner.DesiredSize.Width;
@@ -147,7 +149,7 @@ public partial class CaptureOverlayWindow : Window
         if (_mode.PickingWindow)
         {
             UpdatePointer(e.GetPosition(RootGrid));
-            _windowPressed = _hovered.HasValue;
+            _pressedWindow = _hovered?.Window ?? 0;
             RequestFrame();
             return;
         }
@@ -229,8 +231,13 @@ public partial class CaptureOverlayWindow : Window
         if (_mode.PickingWindow)
         {
             UpdatePointer(e.GetPosition(RootGrid));
-            if (_windowPressed && _hovered.HasValue) CommitSelection();
-            _windowPressed = false;
+            if (_pressedWindow == _hovered?.Window)
+            {
+                CommitSelection();
+                return;
+            }
+            _pressedWindow = 0;
+            RequestFrame();
             return;
         }
         if (!_isDragging) return;
@@ -331,11 +338,13 @@ public partial class CaptureOverlayWindow : Window
 
     private void SwitchMode()
     {
-        _isDragging = _windowPressed = false;
+        _isDragging = false;
+        _pressedWindow = 0;
         RootGrid.ReleaseMouseCapture();
         _hovered = null;
         _selectionDip = default;
         Cursor = _mode.PickingWindow ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Cross;
+        SelectionBorder.Background = _mode.PickingWindow ? WindowTint : null;
         HintBanner.Opacity = 1;
         PositionHintBanner();
         UpdatePointer(_currentDip);
