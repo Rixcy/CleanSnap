@@ -140,8 +140,13 @@ final class CleanSnap: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
     }
 }
 
-let app = NSApplication.shared
-let delegate = CleanSnap()
-app.setActivationPolicy(.accessory)
-app.delegate = delegate
-app.run()
+@main
+struct Launcher {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        let delegate = CleanSnap()
+        app.setActivationPolicy(.accessory)
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
