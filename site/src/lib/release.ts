@@ -9,15 +9,15 @@ export interface File {
 
 export interface Release {
   version: string;
-  page: string;
   installer: File;
   portable: File;
+  /** Missing when the Mac app wasn't built for this release. The page then leaves the Mac out. */
+  mac?: File;
   checksums: string;
 }
 
 interface GitHubRelease {
   tag_name?: string;
-  html_url?: string;
   assets?: { name: string; browser_download_url: string; size: number }[];
 }
 
@@ -30,12 +30,12 @@ export function readRelease(answer: GitHubRelease): Release | null {
   const installer = find(/^CleanSnap-Setup-.+\.exe$/);
   const portable = find(/-win-x64-portable\.zip$/);
   const checksums = find(/^SHA256SUMS\.txt$/);
-  if (!answer.tag_name || !answer.html_url || !installer || !portable || !checksums) return null;
+  if (!answer.tag_name || !installer || !portable || !checksums) return null;
   return {
     version: answer.tag_name.replace(/^v/, ''),
-    page: answer.html_url,
     installer,
     portable,
+    mac: find(/-macos-universal\.zip$/),
     checksums: checksums.url,
   };
 }
@@ -51,4 +51,7 @@ export async function newestRelease(options?: RequestInit): Promise<Release | nu
 }
 
 /** The size as Windows and GitHub print it. */
-export const megabytes = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
+export function megabytes(bytes: number): string {
+  const size = bytes / 1024 / 1024;
+  return `${size < 10 ? size.toFixed(1) : Math.round(size)} MB`;
+}

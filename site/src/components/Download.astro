@@ -14,15 +14,22 @@ const { release } = Astro.props;
     <h2 id="download-title">Download CleanSnap</h2>
     <p class="lede">
       Version <span data-version>{release.version}</span>, free and open source.
-      For 64-bit Windows 11, or Windows 10 from version 2004.
+      For <span class="whole">64-bit</span> Windows 11, or Windows 10 from version 2004{release.mac && ', and for macOS 14 or later'}.
     </p>
     <div class="actions">
       <a class="button bright" href={release.installer.url} data-download="installer">
-        Installer <small data-size="installer">{megabytes(release.installer.size)}</small>
+        {release.mac ? 'Windows installer' : 'Installer'} <small data-size="installer">{megabytes(release.installer.size)}</small>
       </a>
       <a class="button outline" href={release.portable.url} data-download="portable">
         Portable ZIP <small data-size="portable">{megabytes(release.portable.size)}</small>
       </a>
+      {
+        release.mac && (
+          <a class="button outline" href={release.mac.url} data-download="mac">
+            Mac app <small data-size="mac">{megabytes(release.mac.size)}</small>
+          </a>
+        )
+      }
       <button class="button outline" type="button" data-share hidden>Send this page to my PC</button>
     </div>
 
@@ -36,6 +43,17 @@ const { release } = Astro.props;
           <a href={`${REPO}#readme`}>build it from source</a>.
         </p>
       </div>
+      {
+        release.mac && (
+          <div>
+            <h3>The Mac app does a bit less</h3>
+            <p>
+              It has the magnifier, the previews and the pins, but it can’t pick windows or record. It isn’t notarized by
+              Apple, so macOS blocks it the first time. <a href="https://support.apple.com/en-us/102445">Apple shows how to open it anyway</a>.
+            </p>
+          </div>
+        )
+      }
       <div>
         <h3>It never goes online</h3>
         <p>
@@ -73,6 +91,10 @@ const { release } = Astro.props;
   .lede {
     max-width: 30em;
     margin-top: 22px;
+  }
+
+  .whole {
+    white-space: nowrap;
   }
 
   .actions {

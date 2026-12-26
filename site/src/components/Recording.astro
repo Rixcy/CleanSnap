@@ -1,3 +1,10 @@
+---
+interface Props {
+  mac: boolean;
+}
+const { mac } = Astro.props;
+---
+
 <section class="recording" aria-labelledby="recording-title" data-window>
   <div class="scene" aria-hidden="true">
     <div class="walk">
@@ -10,6 +17,7 @@
     <p class="lede">
       Drag out an area, or tap Space and pick a window, and it starts. The same keys stop it, or click the tray icon,
       which turns red so you don’t forget. You get an MP4 in the folder with your screenshots. The cursor is in the video. Sound isn’t.
+      {mac && 'The Mac app doesn’t record.'}
     </p>
   </div>
   <div class="taskbar" aria-hidden="true">

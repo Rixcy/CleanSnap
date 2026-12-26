@@ -26,14 +26,16 @@ const { release } = Astro.props;
   <div class="shot">
     <h1>Go on,<br />screenshot<br />this.</h1>
     <p class="lede">
-      CleanSnap is a free screenshot tool for Windows.
+      CleanSnap is a free screenshot tool for Windows{release.mac && ' and Mac'}.
       <span class="for-mouse">It’s running on this page, so drag a box around anything you like.</span>
       <span class="for-touch">It’s running on this page, so tap Capture and drag a box around anything you like.</span>
     </p>
     <div class="actions">
+      {release.mac && <a class="button for-mac" href="#download">Download for Mac</a>}
       <a class="button" href={release.installer.url} data-download="installer">Download for Windows</a>
       <button class="button quiet" type="button" data-capture>Capture this page</button>
     </div>
+    {release.mac && <p class="fine for-mac">Version <span data-version>{release.version}</span>. macOS 14 or later. No account.</p>}
     <p class="fine">
       Version <span data-version>{release.version}</span>, <span data-size="installer">{megabytes(release.installer.size)}</span>.
       Windows 10 or 11. No admin rights, no account.
@@ -135,6 +137,12 @@ const { release } = Astro.props;
     margin-top: 16px;
     font-size: 15px;
     font-weight: 500;
+  }
+
+  /* On a Mac, the Mac's button and small print take the place of the Windows ones after them. */
+  :global(html:not(.mac)) .for-mac,
+  :global(.mac) .for-mac + * {
+    display: none;
   }
 
   .frame {

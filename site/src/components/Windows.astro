@@ -3,6 +3,11 @@ import capture from '../assets/sheep-capture.png';
 import Frame from './Frame.astro';
 import Window from './Window.astro';
 
+interface Props {
+  mac: boolean;
+}
+const { mac } = Astro.props;
+
 const sightings = [
   ['Mon', 'Next door’s vegetable patch'],
   ['Tue', 'Outside the bakery at 6 am, first in line'],
@@ -28,6 +33,7 @@ const sightings = [
     <h2 id="windows-title">Space picks a whole window</h2>
     <p class="lede">
       Tap Space while you’re capturing, then click a window. You get all of it, even the part that’s behind something else.
+      {mac && 'Only the Windows app does this.'}
     </p>
     <p class="lede for-js">Try the notes back there. The preview has the days you can’t see.</p>
   </div>

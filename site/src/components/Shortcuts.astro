@@ -1,4 +1,11 @@
 ---
+import { REPO } from '../lib/release';
+
+interface Props {
+  mac: boolean;
+}
+const { mac } = Astro.props;
+
 // Keys are written the way they are pressed; "+" joins keys held together, "/" means either.
 const groups: { title: string; rows: [string, string][] }[] = [
   {
@@ -56,6 +63,13 @@ const parts = (keys: string) => keys.split(/( \+ | \/ )/);
     <p>
       While CleanSnap is running, <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> opens it instead of the Snipping Tool.
       Quit CleanSnap and the Snipping Tool answers again.
+      {
+        mac && (
+          <>
+            On a Mac it’s <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>S</kbd>, and <a href={`${REPO}#macos`}>the other keys differ too</a>.
+          </>
+        )
+      }
     </p>
   </div>
   <div class="groups">

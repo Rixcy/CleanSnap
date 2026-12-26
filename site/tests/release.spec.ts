@@ -1,19 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { LATEST, megabytes, readRelease } from '../src/lib/release';
+import { release } from './releases.mjs';
 
-const file = (name: string, size: number) => ({ name, size, browser_download_url: `https://github.com/Rixcy/CleanSnap/releases/download/v2.1.0/${name}` });
-const answer = {
-  tag_name: 'v2.1.0',
-  html_url: 'https://github.com/Rixcy/CleanSnap/releases/tag/v2.1.0',
-  assets: [file('CleanSnap-2.1.0-win-x64-portable.zip', 90 * 1024 ** 2), file('CleanSnap-Setup-2.1.0.exe', 80 * 1024 ** 2), file('SHA256SUMS.txt', 200)],
-};
+const answer = release('2.1.0');
+const without = (file: RegExp) => ({ ...answer, assets: answer.assets.filter(({ name }) => !file.test(name)) });
 
-test('reads a release, and refuses one with a file missing', () => {
-  const release = readRelease(answer)!;
-  expect(release.version).toBe('2.1.0');
-  expect(release.installer.name).toBe('CleanSnap-Setup-2.1.0.exe');
-  expect(megabytes(release.portable.size)).toBe('90 MB');
-  expect(readRelease({ ...answer, assets: answer.assets.slice(1) })).toBeNull();
+test('reads a release with or without a Mac app, and refuses one with a Windows file missing', () => {
+  const { version, installer, portable, mac } = readRelease(answer)!;
+  expect([version, installer.name, mac!.name]).toEqual(['2.1.0', 'CleanSnap-Setup-2.1.0.exe', 'CleanSnap-2.1.0-macos-universal.zip']);
+  expect([megabytes(portable.size), megabytes(mac!.size)]).toEqual(['90 MB', '2.3 MB']);
+  expect(readRelease(without(/macos/))!.mac).toBeUndefined();
+  expect(readRelease(without(/portable/))).toBeNull();
   expect(readRelease({})).toBeNull();
 });
 
@@ -22,7 +19,7 @@ test('reaching for a download gets the newest release', async ({ page }) => {
   await page.goto('/');
   const button = page.getByRole('link', { name: 'Download for Windows' });
   await button.hover();
-  await expect(button).toHaveAttribute('href', answer.assets[1].browser_download_url);
-  await expect(page.getByRole('link', { name: /Portable ZIP 90 MB/ })).toHaveAttribute('href', answer.assets[0].browser_download_url);
-  await expect(page.locator('[data-hero] .fine')).toContainText('Version 2.1.0, 80 MB.');
+  await expect(button).toHaveAttribute('href', /\/v2\.1\.0\/CleanSnap-Setup-2\.1\.0\.exe$/);
+  await expect(page.getByRole('link', { name: 'Portable ZIP 90 MB' })).toHaveAttribute('href', /\/v2\.1\.0\/.+portable\.zip$/);
+  await expect(page.locator('[data-hero] .fine:visible')).toContainText('Version 2.1.0, 80 MB.');
 });

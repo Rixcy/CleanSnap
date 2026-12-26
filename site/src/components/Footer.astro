@@ -1,6 +1,11 @@
 ---
 import { REPO } from '../lib/release';
 import Mark from './Mark.astro';
+
+interface Props {
+  mac: boolean;
+}
+const { mac } = Astro.props;
 ---
 
 <footer>
@@ -8,7 +13,7 @@ import Mark from './Mark.astro';
     <p class="brand"><Mark size={30} />CleanSnap</p>
     <p>
       Made by <a href="https://github.com/Rixcy">Rixcy</a> and free under the <a href={`${REPO}/blob/main/LICENSE`}>MIT license</a>.
-      Inspired by CleanShot X for Mac, and not connected with it or with Microsoft.
+      Inspired by CleanShot X for Mac, and not connected with it{mac ? ', Microsoft or Apple' : ' or with Microsoft'}.
     </p>
     <ul>
       <li><a href={REPO}>Source code</a></li>

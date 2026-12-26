@@ -44,6 +44,8 @@ const image = new URL('/og.png', Astro.site);
     <script is:inline>
       document.documentElement.classList.add('js');
       if (matchMedia('(hover: none)').matches) document.documentElement.classList.add('touch');
+      // An iPad says it is a Mac, but a Mac has no touch screen.
+      if (navigator.userAgent.includes('Macintosh') && !navigator.maxTouchPoints) document.documentElement.classList.add('mac');
     </script>
     <slot name="head" />
   </head>

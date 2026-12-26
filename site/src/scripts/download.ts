@@ -6,9 +6,13 @@ const every = (selector: string) => document.querySelectorAll<HTMLElement>(selec
 async function refresh(): Promise<void> {
   const release = await newestRelease();
   if (!release) return;
-  const files = { installer: release.installer.url, portable: release.portable.url, checksums: release.checksums };
-  for (const [name, url] of Object.entries(files)) every(`a[data-download="${name}"]`).forEach((link) => link.setAttribute('href', url));
-  for (const name of ['installer', 'portable'] as const) every(`[data-size="${name}"]`).forEach((size) => (size.textContent = megabytes(release[name].size)));
+  for (const name of ['installer', 'portable', 'mac'] as const) {
+    const file = release[name];
+    if (!file) continue;
+    every(`a[data-download="${name}"]`).forEach((link) => link.setAttribute('href', file.url));
+    every(`[data-size="${name}"]`).forEach((size) => (size.textContent = megabytes(file.size)));
+  }
+  every('a[data-download="checksums"]').forEach((link) => link.setAttribute('href', release.checksums));
   every('[data-version]').forEach((version) => (version.textContent = release.version));
 }
 
