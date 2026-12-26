@@ -113,7 +113,7 @@
         </Border.ContextMenu>
 
         <StackPanel>
-            <!-- Preview Thumbnail Container (drag into apps to drop image; Ctrl+drag to pin on screen) -->
+            <!-- Preview Thumbnail Container (click to zoom; drag into apps to drop image; Ctrl+drag to pin on screen) -->
             <Border x:Name="PreviewSurface"
                     Background="#FF0B0F17"
                     BorderBrush="#24FFFFFF"
@@ -123,7 +123,7 @@
                     MinHeight="96"
                     ClipToBounds="True"
                     Cursor="Hand"
-                    ToolTip="Drag into apps to drop image • Swipe toward screen edge to dismiss • Ctrl+drag or double-click to pin • Right-click for actions"
+                    ToolTip="Click to zoom • Drag into apps to drop image • Swipe toward screen edge to dismiss • Ctrl+drag or double-click to pin • Right-click for actions"
                     MouseLeftButtonDown="PreviewSurface_MouseLeftButtonDown"
                     MouseMove="PreviewSurface_MouseMove"
                     MouseLeftButtonUp="PreviewSurface_MouseLeftButtonUp"
