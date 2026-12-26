@@ -52,7 +52,7 @@ public partial class QuickAccessOverlayWindow : Window
         }
     }
 
-    public QuickAccessOverlayWindow(CaptureResult capture, AppSettings settings, string? initialToast = null)
+    public QuickAccessOverlayWindow(CaptureResult capture, AppSettings settings)
     {
         InitializeComponent();
         _capture = capture;
@@ -79,12 +79,7 @@ public partial class QuickAccessOverlayWindow : Window
         }
 
         SourceInitialized += OnSourceInitialized;
-        Loaded += (_, _) =>
-        {
-            if (!string.IsNullOrWhiteSpace(initialToast))
-                ShowToast(initialToast);
-            _autoDismissTimer?.Start();
-        };
+        Loaded += (_, _) => _autoDismissTimer?.Start();
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -206,8 +201,9 @@ public partial class QuickAccessOverlayWindow : Window
         BeginAnimation(OpacityProperty, fadeAnim);
     }
 
-    private void ShowToast(string message)
+    internal void ShowToast(string message)
     {
+        if (_isDismissing) return;
         ToastText.Text = message;
         ToastBadge.Visibility = Visibility.Visible;
         _toastTimer.Stop();
@@ -455,13 +451,13 @@ public partial class QuickAccessOverlayWindow : Window
     }
 
     // Copy closes the card like CleanShot X; Alt+click copies and keeps it open.
-    private void CopyButton_Click(object sender, RoutedEventArgs e)
+    private async void CopyButton_Click(object sender, RoutedEventArgs e)
     {
-        ScreenshotStorageService.CopyImageToClipboard(_capture.Image);
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
-            ShowToast("Copied to clipboard");
-        else
+        var copying = ScreenshotStorageService.CopyImageInBackground(_capture);
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
             CloseAndNotify();
+        else if (await copying)
+            ShowToast("Copied to clipboard");
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e) => SaveAs();
@@ -479,10 +475,10 @@ public partial class QuickAccessOverlayWindow : Window
     private void DismissButton_Click(object sender, RoutedEventArgs e) => CloseAndNotify();
 
     // Context menu handlers
-    private void MenuCopyImage_Click(object sender, RoutedEventArgs e)
+    private async void MenuCopyImage_Click(object sender, RoutedEventArgs e)
     {
-        ScreenshotStorageService.CopyImageToClipboard(_capture.Image);
-        ShowToast("Copied image");
+        if (await ScreenshotStorageService.CopyImageInBackground(_capture))
+            ShowToast("Copied image");
     }
 
     private void MenuCopyFile_Click(object sender, RoutedEventArgs e)
@@ -530,7 +526,7 @@ public partial class QuickAccessOverlayWindow : Window
 
     private void DeleteFileAndDismiss()
     {
-        ScreenshotStorageService.TryDeleteFile(_capture.SavedFilePath);
+        ScreenshotStorageService.DeleteInBackground(_capture);
         CloseAndNotify();
     }
 

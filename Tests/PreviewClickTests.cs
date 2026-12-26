@@ -36,7 +36,7 @@ static class PreviewClickTests
         var settings = new AppSettings();
 
         // A settled card: one click opens a zoomed window and leaves the card where it was
-        manager.ShowCapture(CreateCapture(240, 150), settings, null);
+        manager.ShowCapture(CreateCapture(240, 150), settings);
         Wait(500);
         var card = Open<QuickAccessOverlayWindow>().Single();
         double left = card.Left, top = card.Top;
@@ -65,7 +65,7 @@ static class PreviewClickTests
         manager.CloseAllPins();
 
         // A click during the entrance animation must not strand or hide the card
-        manager.ShowCapture(CreateCapture(1600, 900), settings, null);
+        manager.ShowCapture(CreateCapture(1600, 900), settings);
         Wait(60);
         card = Open<QuickAccessOverlayWindow>().Single();
         Click(card);
