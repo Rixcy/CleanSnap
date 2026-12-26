@@ -1,4 +1,4 @@
-import { crop, fileName, say, type Capture, type Point } from './capture';
+import { crop, fileName, moveFocus, say, type Capture, type Point } from './capture';
 import { Stack, type Corner } from './cards';
 import { label } from './overlay';
 import { Pin } from './pins';
@@ -167,7 +167,7 @@ export function pinStage(): void {
     return { x: to.x - from.x - border, y: to.y - from.y - border };
   };
 
-  const pin = new Pin(bench, element, inside.clientWidth, inside.clientHeight, home(), () => fade.focus());
+  const pin = new Pin(bench, element, inside.clientWidth, inside.clientHeight, home(), () => moveFocus(fade));
   const reset = () => {
     if (!element.isConnected) bench.append(element);
     pin.width = inside.clientWidth;

@@ -1,4 +1,4 @@
-import { clamp, copy, save, say, type Capture, type Point } from './capture';
+import { clamp, copy, moveFocus, save, say, type Capture, type Point } from './capture';
 import { carry } from './carry';
 
 export type Corner = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
@@ -62,7 +62,7 @@ export class Stack {
   /** Finds the keyboard a new place, after the card or pin it was on has closed. */
   refocus(): void {
     if (this.cards[0]) this.cards[0].focus();
-    else this.hooks.home().focus();
+    else moveFocus(this.hooks.home());
   }
 
   move(corner: Corner): void {

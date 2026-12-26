@@ -48,3 +48,15 @@ test('a finger can capture, pin and cancel', async ({ page }) => {
   await close.tap();
   await expect(pin).toHaveCount(0);
 });
+
+test('the pinned design zooms at the first tap, and closes without moving the page', async ({ page }) => {
+  await page.goto('/');
+  const pin = page.getByRole('group', { name: 'Pinned design' });
+  await pin.scrollIntoViewIfNeeded();
+  await pin.getByRole('button', { name: 'Zoom in' }).tap();
+  await expect(pin.getByRole('button', { name: '120%' })).toBeVisible();
+  const before = await page.evaluate(() => scrollY);
+  await pin.getByRole('button', { name: 'Close pin' }).tap();
+  await expect(pin).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+});
