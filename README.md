@@ -52,6 +52,7 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 ### Auto-Save & System Tray
 - Saves automatically to `%USERPROFILE%\screenshots` (`C:\Users\<You>\screenshots`) by default — customizable to any folder in Settings, with configurable PNG/JPEG format and filename prefix.
 - Optional auto-copy to clipboard (writes both DIB and lossless PNG streams so pasted screenshots stay crisp everywhere).
+- In Settings, enable **Hide Quick Access preview after paste (Ctrl+V)** to dismiss only the preview for the image still on the clipboard. The shortcut triggers dismissal even if the target app rejects the paste. Menu pastes leave previews open.
 - Single-instance system tray app with **Recent Captures** history and a **Start with Windows** toggle.
 
 ---
