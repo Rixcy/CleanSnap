@@ -17,6 +17,7 @@ export function cornerStage(live: Stack): void {
   const arrow = find('[data-pointer]', stage);
   const first = find('.card', box);
   const picture = find<HTMLImageElement>('img', first);
+  const tries = document.querySelectorAll<HTMLElement>('[data-try]');
 
   const sample: Capture = {
     url: picture.src,
@@ -29,9 +30,10 @@ export function cornerStage(live: Stack): void {
   let pin: Pin | undefined;
   const stack = new Stack(box, {
     pin(capture, at) {
-      pin?.element.remove();
-      pin = Pin.show(stage, capture, at);
+      pin?.close();
+      pin = Pin.show(stage, capture, at, () => stack.refocus());
     },
+    home: () => tries[0],
     empty: () => setTimeout(() => stack.cards.length || stack.add(sample, picture.alt), 1200),
   });
   stack.adopt(first, sample);
@@ -43,15 +45,17 @@ export function cornerStage(live: Stack): void {
   });
 
   let reply = 0;
+  /** What the chat shows. Its picture is freed once nothing holds the capture. */
+  let dropped: Capture;
   chat.addEventListener('drop-capture', (event) => {
-    const { detail } = event as CustomEvent<Capture>;
+    dropped = (event as CustomEvent<Capture>).detail;
     const image = new Image();
-    image.src = detail.url;
-    image.alt = detail === sample ? picture.alt : 'Your capture';
+    image.src = dropped.url;
+    image.alt = dropped === sample ? picture.alt : 'Your capture';
     answer.replaceChildren(message('You', image));
     clearTimeout(reply);
     reply = window.setTimeout(() => {
-      const text = detail === sample ? 'That’s Brian. He does this.' : 'Nice. Is Brian in it?';
+      const text = dropped === sample ? 'That’s Brian. He does this.' : 'Nice. Is Brian in it?';
       answer.append(message('Ines', text));
       say(`Ines: ${text}`);
     }, 900);
@@ -70,10 +74,12 @@ export function cornerStage(live: Stack): void {
     const origin = stage.getBoundingClientRect();
     arrow.style.translate = `${x - origin.x}px ${y - origin.y}px`;
   };
-  const glide = (from: Point, to: Point, ms: number, step: (at: Point) => void = () => {}) =>
+  // The target is looked up at every step, because the page may scroll on the way.
+  const glide = (from: Point, target: () => Point, ms: number, step: (at: Point) => void = () => {}) =>
     new Promise<void>((resolve) => {
       const began = performance.now();
       const tick = (now: number) => {
+        const to = target();
         const t = calm.matches ? 1 : Math.min(1, Math.max(0, now - began) / ms);
         const eased = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
         const at = { x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased };
@@ -85,12 +91,12 @@ export function cornerStage(live: Stack): void {
       requestAnimationFrame(tick);
     });
 
-  const drag = async (face: Element, from: Point, to: Point, ms: number, ctrl: boolean) => {
+  const drag = async (face: Element, from: Point, target: () => Point, ms: number, ctrl: boolean) => {
     fire(face, 'pointerdown', from, ctrl);
     await wait(180);
-    await glide(from, to, ms, (at) => fire(window, 'pointermove', at, ctrl));
+    await glide(from, target, ms, (at) => fire(window, 'pointermove', at, ctrl));
     await wait(ctrl ? 260 : 60);
-    fire(window, 'pointerup', to, ctrl);
+    fire(window, 'pointerup', target(), ctrl);
   };
 
   const perform = async (what: string) => {
@@ -103,26 +109,25 @@ export function cornerStage(live: Stack): void {
     arrow.classList.toggle('ctrl', what === 'drop');
     show(outside);
     arrow.hidden = false;
-    await glide(outside, rest, 620);
+    await glide(outside, () => rest, 620);
     if (what === 'hover') {
       element.classList.add('open');
       await wait(500);
       const target = centerOf(find('[data-do="copy"]', element));
-      await glide(rest, { x: target.x + 20, y: target.y + 4 }, 480);
+      await glide(rest, () => ({ x: target.x + 20, y: target.y + 4 }), 480);
       await wait(1500);
       element.classList.remove('open');
     } else if (what === 'flick') {
       await wait(200);
-      await drag(face, rest, { x: rest.x + (stack.right ? 130 : -130), y: rest.y - 6 }, 240, false);
+      await drag(face, rest, () => ({ x: rest.x + (stack.right ? 130 : -130), y: rest.y - 6 }), 240, false);
     } else {
       await wait(400);
-      await drag(face, rest, centerOf(answer), 1000, true);
+      await drag(face, rest, () => centerOf(answer), 1000, true);
     }
     await wait(500);
     arrow.hidden = true;
   };
 
-  const tries = document.querySelectorAll<HTMLElement>('[data-try]');
   let busy = false;
   tries.forEach((button) =>
     button.addEventListener('click', async () => {
@@ -162,7 +167,7 @@ export function pinStage(): void {
     return { x: to.x - from.x - border, y: to.y - from.y - border };
   };
 
-  const pin = new Pin(bench, element, inside.clientWidth, inside.clientHeight, home());
+  const pin = new Pin(bench, element, inside.clientWidth, inside.clientHeight, home(), () => fade.focus());
   const reset = () => {
     if (!element.isConnected) bench.append(element);
     pin.width = inside.clientWidth;
@@ -196,9 +201,10 @@ export function windowStage(keep: (capture: Capture) => Promise<void>, fail: (er
     Object.assign(frame.style, { left: `${area.x}px`, top: `${area.y}px`, width: `${area.width}px`, height: `${area.height}px` });
     label(pill, area, devicePixelRatio, desk.clientWidth, desk.clientHeight);
   };
-  const pick = (event: Event) => {
+  const pick = (event: MouseEvent) => {
     const target = windowOf(event);
-    if (target) snapshot(target).then((shot) => crop(shot)).then(keep).catch(fail);
+    // The second half of a double-click would take the same picture again.
+    if (target && event.detail < 2) snapshot(target).then((shot) => crop(shot)).then(keep).catch(fail);
   };
 
   desk.addEventListener('pointerover', (event) => event.pointerType !== 'touch' && point(windowOf(event)));

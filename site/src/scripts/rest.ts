@@ -40,8 +40,8 @@ function redraw(): void {
 
 /** The loupe reads real pixels, so it needs a fresh picture whenever the layout changes. */
 async function photograph(): Promise<void> {
-  if (!loupe.element.parentElement!.getClientRects().length) return;
-  shot = await snapshot().catch(() => undefined);
+  if (over || !loupe.element.parentElement!.getClientRects().length) return;
+  shot = await snapshot(hero).catch(() => undefined);
   redraw();
 }
 
@@ -49,7 +49,7 @@ function retake(): void {
   shot = undefined;
   redraw();
   clearTimeout(timer);
-  timer = window.setTimeout(() => rest.framed && void photograph(), 200);
+  timer = window.setTimeout(() => void photograph(), 200);
 }
 
 export const rest = {

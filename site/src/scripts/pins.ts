@@ -28,13 +28,14 @@ export class Pin extends EventTarget {
   /** A smaller window must not leave the pin out of reach. */
   private readonly watch = new ResizeObserver(() => this.paint());
 
-  /** Width and height are the size at 100%, in CSS pixels. */
+  /** Width and height are the size at 100%, in CSS pixels. `refocus` finds the keyboard a new place after closing. */
   constructor(
     readonly box: HTMLElement,
     readonly element: HTMLElement,
     public width: number,
     public height: number,
     private at: Point,
+    private readonly refocus: () => void,
     private readonly capture?: Capture,
   ) {
     super();
@@ -48,7 +49,7 @@ export class Pin extends EventTarget {
   }
 
   /** Pins a capture at its real size, or smaller when it would fill the screen. */
-  static show(box: HTMLElement, capture: Capture, at?: Point): Pin {
+  static show(box: HTMLElement, capture: Capture, at: Point | undefined, refocus: () => void): Pin {
     const element = document.importNode(template.content.firstElementChild!, true) as HTMLElement;
     const picture = new Image();
     picture.src = capture.url;
@@ -61,7 +62,7 @@ export class Pin extends EventTarget {
     const height = Math.max(40, capture.height / capture.scale);
     const fit = Math.min(1, (box.clientWidth * 0.72) / width, (box.clientHeight * 0.72) / height);
     const middle = { x: (box.clientWidth - width) / 2, y: (box.clientHeight - height) / 2 };
-    const pin = new Pin(box, element, width, height, at ?? middle, capture);
+    const pin = new Pin(box, element, width, height, at ?? middle, refocus, capture);
     if (at) {
       pin.frame = Math.max(LEAST, fit);
       pin.paint();
@@ -115,10 +116,20 @@ export class Pin extends EventTarget {
   }
 
   close(): void {
+    if (!this.element.isConnected) return;
+    const focused = this.element.contains(document.activeElement);
     this.watch.disconnect();
     this.element.remove();
     say('Pin closed');
     this.dispatchEvent(new Event('close'));
+    if (focused) this.refocus();
+  }
+
+  private async copy(): Promise<void> {
+    if (!this.capture) return;
+    const text = await copy(this.capture).then(() => 'Copied!', () => 'Copying is blocked here');
+    this.tell(text);
+    say(text);
   }
 
   private raise(): void {
@@ -176,21 +187,20 @@ export class Pin extends EventTarget {
     element.addEventListener('mousedown', (event) => event.button === 1 && event.preventDefault());
     view.addEventListener('dragstart', (event) => event.preventDefault());
 
-    element.addEventListener('click', async (event) => {
+    element.addEventListener('click', (event) => {
       const what = (event.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
       if (what === 'out') this.setZoom(this.zoom / 1.2);
       if (what === 'in') this.setZoom(this.zoom * 1.2);
       if (what === 'reset') this.setZoom(1);
       if (what === 'close') this.close();
-      if (what === 'copy' && this.capture) {
-        const text = await copy(this.capture).then(() => 'Copied!', () => 'Copying is blocked here');
-        this.tell(text);
-        say(text);
-      }
+      if (what === 'copy') void this.copy();
     });
 
     element.addEventListener('keydown', (event) => {
-      if (event.ctrlKey || event.metaKey) return;
+      if (event.ctrlKey || event.metaKey) {
+        if (event.key.toLowerCase() === 'c') void this.copy();
+        return;
+      }
       const step = event.shiftKey ? 50 : 10;
       const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key] ?? [0, 0];
       if (dx || dy) this.moveTo({ x: this.at.x + dx, y: this.at.y + dy });

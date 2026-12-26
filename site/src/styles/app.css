@@ -31,7 +31,7 @@
   border: 1.5px solid var(--snap);
   box-shadow:
     0 0 0 1px rgb(0 0 0 / 0.69),
-    0 0 0 max(200vw, 200vh) rgb(0 0 0 / var(--veil, 0.5));
+    0 0 0 max(200vw, 200vh) rgb(0 0 0 / 0.5);
   pointer-events: none;
 }
 
@@ -392,23 +392,16 @@ html:not(.js) .face .actions {
   pointer-events: none;
 }
 
-.card:is(.open, :focus-within):not(.dragging) :is(.actions, .actions > button) {
+/* A finger hovers just before it taps, so a touch screen waits for the tap to show the buttons. */
+.card:is(.open, :has(:focus-visible)):not(.dragging) :is(.actions, .actions > button),
+html:not(.touch) .card:hover:not(.dragging) :is(.actions, .actions > button) {
   opacity: 1;
   pointer-events: auto;
 }
 
-.card:is(.open, :focus-within):not(.dragging) .size {
+.card:is(.open, :has(:focus-visible)):not(.dragging) .size,
+html:not(.touch) .card:hover:not(.dragging) .size {
   opacity: 0;
-}
-
-@media (hover: hover) {
-  .card:hover:not(.dragging) :is(.actions, .actions > button) {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .card:hover:not(.dragging) .size {
-    opacity: 0;
-  }
 }
 
 .face .word {
@@ -554,11 +547,14 @@ html:not(.js) .face .actions {
   border-bottom: 1px solid rgb(255 255 255 / 0.2);
   background: rgb(11 17 32 / 0.8);
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.16s;
 }
 
-.pin:is(:hover, :focus, :focus-within, .open) .tools {
+.pin:is(:focus, :focus-within) .tools,
+html:not(.touch) .pin:hover .tools {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .tools button {

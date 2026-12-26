@@ -7,12 +7,15 @@ import { rest, start } from './rest';
 import { cornerStage, pinStage, windowStage } from './stages';
 
 const layer = document.querySelector<HTMLElement>('[data-layer]')!;
+const button = document.querySelector<HTMLElement>('[data-hero] [data-capture]')!;
 const tray = document.querySelector<HTMLElement>('[data-tray]')!;
 const notice = document.querySelector<HTMLElement>('[data-notice]')!;
 const touch = document.documentElement.classList.contains('touch');
 
 const live = new Stack(document.querySelector<HTMLElement>('[data-live-cards]')!, {
-  pin: (capture, at) => void Pin.show(layer, capture, at),
+  pin: (capture, at) => void Pin.show(layer, capture, at, () => live.refocus()),
+  // The floating button shows whenever the first one is off screen.
+  home: () => (tray.hidden ? button : tray),
 });
 
 async function keep(capture: Capture): Promise<void> {
@@ -53,15 +56,17 @@ async function take(how: Start, opener?: HTMLElement): Promise<void> {
 }
 
 start((at) => void take({ by: 'drag', at }));
-document.querySelectorAll<HTMLElement>('[data-capture]').forEach((button) =>
+for (const opener of [button, tray]) {
   // A click from the keyboard has no detail.
-  button.addEventListener('click', ({ detail }) => void take({ by: detail ? 'button' : 'keys' }, button)),
-);
+  opener.addEventListener('click', ({ detail }) => void take({ by: detail ? 'button' : 'keys' }, opener));
+}
+// Holding Enter presses a button once, so it can't run through a capture, its preview and the next one.
+addEventListener('keydown', (event) => event.repeat && event.key === 'Enter' && event.preventDefault());
 
 new IntersectionObserver(([entry]) => {
   tray.hidden = entry.isIntersecting;
   live.rise(tray.hidden ? 0 : tray.offsetHeight + 14);
-}).observe(document.querySelector('[data-hero] [data-capture]')!);
+}).observe(button);
 
 cornerStage(live);
 pinStage();

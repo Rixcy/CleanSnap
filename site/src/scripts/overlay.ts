@@ -20,6 +20,11 @@ const hint = overlay.querySelector<HTMLElement>('.hint')!;
 const help = hint.querySelector<HTMLElement>('span')!;
 const loupe = new Loupe(overlay.querySelector<HTMLElement>('.loupe')!);
 
+// After a tap the browser clicks whatever is under the finger, and by then the overlay has gone.
+overlay.addEventListener('touchend', (event) => {
+  if (!(event.target as Element).closest('[data-cancel]')) event.preventDefault();
+});
+
 const put = ({ style }: HTMLElement, area: Area) => {
   style.left = `${area.x}px`;
   style.top = `${area.y}px`;
@@ -69,14 +74,20 @@ export function select(start: Start): Promise<Capture | null> {
   let anchor: Point | null = start.by === 'drag' ? start.at : null;
   let area: Area | null = null;
   let target: HTMLElement | null = null;
+  /** The window the mouse went down on. */
+  let pressed: HTMLElement | null = null;
   let picking = false;
   let moving = false;
+  /** Whether the selection has moved since Space went down. */
+  let moved = false;
   let square = false;
+  /** Arrow keys resize the selection until the mouse draws another. */
+  let keys = start.by === 'keys';
   let finger = root.classList.contains('touch');
   let note = '';
   let drawing = 0;
 
-  if (start.by === 'keys') {
+  if (keys) {
     anchor = { x: width * 0.2, y: height * 0.2 };
     cursor = { x: width * 0.8, y: height * 0.8 };
     area = between(anchor, cursor, false, width, height);
@@ -89,8 +100,8 @@ export function select(start: Start): Promise<Capture | null> {
     cross.hidden = !!visible || picking || finger;
     overlay.classList.toggle('selecting', !!visible);
     overlay.classList.toggle('picking', picking);
-    hint.classList.toggle('faint', !!anchor && start.by !== 'keys');
-    help.textContent = picking ? HINTS.window : start.by === 'keys' ? HINTS.keys : finger ? HINTS.touch : HINTS.region;
+    hint.classList.toggle('faint', !!anchor && !keys);
+    help.textContent = picking ? HINTS.window : keys ? HINTS.keys : finger ? HINTS.touch : HINTS.region;
     if (visible) {
       put(frame, visible);
       frame.classList.toggle('tiny', visible.width < 16 || visible.height < 16);
@@ -111,6 +122,7 @@ export function select(start: Start): Promise<Capture | null> {
   };
 
   const follow = (to: Point) => {
+    moved ||= to.x !== cursor.x || to.y !== cursor.y;
     if (picking) {
       target = windowAt(to);
       area = target?.getBoundingClientRect() ?? null;
@@ -132,14 +144,22 @@ export function select(start: Start): Promise<Capture | null> {
     const right = Math.abs(cursor.x - area.x - area.width) < Math.abs(cursor.x - area.x);
     const bottom = Math.abs(cursor.y - area.y - area.height) < Math.abs(cursor.y - area.y);
     anchor = { x: right ? area.x : area.x + area.width, y: bottom ? area.y : area.y + area.height };
-    if (start.by === 'keys') cursor = { x: right ? area.x + area.width : area.x, y: bottom ? area.y + area.height : area.y };
+    if (keys) cursor = { x: right ? area.x + area.width : area.x, y: bottom ? area.y + area.height : area.y };
+  };
+
+  /** Changes between an area and a whole window. A drag that was going on ends. */
+  const pick = (on: boolean) => {
+    picking = on;
+    moving = false;
+    anchor = area = target = pressed = null;
+    follow(cursor);
   };
 
   overlay.hidden = false;
   root.classList.add('capturing');
   draw();
   overlay.focus({ preventScroll: true });
-  if (start.by === 'keys') say(`${pill.textContent} selected. ${HINTS.keys.replaceAll('  •  ', '. ')}`);
+  if (keys) say(`${pill.textContent} selected. ${HINTS.keys.replaceAll('  •  ', '. ')}`);
 
   return new Promise<Capture | null>((resolve, reject) => {
     const close = () => {
@@ -147,18 +167,25 @@ export function select(start: Start): Promise<Capture | null> {
       cancelAnimationFrame(drawing);
       overlay.hidden = true;
       root.classList.remove('capturing');
+      if (!moving) return;
+      // Space may still be down, and must not go on to scroll the page.
+      const up = new AbortController();
+      addEventListener('keydown', (event) => event.repeat && event.key === ' ' && event.preventDefault(), { signal: up.signal });
+      addEventListener('keyup', () => up.abort(), { signal: up.signal });
     };
     const cancel = () => {
       close();
       shooting.catch(() => {});
       resolve(null);
     };
-    const commit = () => {
+    /** Takes what is selected, unless it is smaller than 4 pixels. */
+    const commit = (): boolean => {
       const chosen = area;
       const alone = picking ? target : null;
-      if (!chosen || chosen.width * scale < 4 || chosen.height * scale < 4) return cancel();
+      if (!chosen || Math.min(chosen.width, chosen.height) * scale < 4) return false;
       close();
       (alone ? snapshot(alone).then((only) => crop(only)) : shooting.then((all) => crop(all, chosen))).then(resolve, reject);
+      return true;
     };
 
     shooting.then(
@@ -174,7 +201,7 @@ export function select(start: Start): Promise<Capture | null> {
     );
 
     addEventListener('pointermove', (event) => {
-      if (!event.isPrimary) return;
+      if (!event.isPrimary || keys) return;
       square = event.shiftKey;
       follow({ x: event.clientX, y: event.clientY });
     }, listen);
@@ -182,17 +209,25 @@ export function select(start: Start): Promise<Capture | null> {
     overlay.addEventListener('pointerdown', (event) => {
       if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest('button')) return;
       finger = event.pointerType === 'touch';
+      keys = moving = false;
       cursor = { x: event.clientX, y: event.clientY };
-      if (picking) return follow(cursor);
+      if (picking) {
+        follow(cursor);
+        pressed = target;
+        return;
+      }
       anchor = cursor;
       area = null;
       redraw();
     }, listen);
 
     addEventListener('pointerup', (event) => {
-      if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest?.('[data-cancel]')) return;
+      if (!event.isPrimary || keys || event.button !== 0 || (event.target as Element).closest?.('[data-cancel]')) return;
       follow({ x: event.clientX, y: event.clientY });
-      if (picking ? target : anchor) commit();
+      // Letting go of a drag that became a window pick doesn't choose the window.
+      const chosen = picking ? pressed && pressed === target : anchor;
+      pressed = null;
+      if (chosen && !commit()) cancel();
     }, listen);
 
     addEventListener('pointercancel', (event) => event.isPrimary && cancel(), listen);
@@ -208,7 +243,7 @@ export function select(start: Start): Promise<Capture | null> {
 
     addEventListener('keydown', (event) => {
       if (event.key === 'Shift') {
-        square = start.by !== 'keys';
+        square = !keys;
         return follow(cursor);
       }
       // Reload, developer tools and the like still belong to the browser.
@@ -222,18 +257,17 @@ export function select(start: Start): Promise<Capture | null> {
       } else if (event.key === 'Escape') {
         cancel();
       } else if (event.key === 'Enter') {
-        commit();
+        if (!event.repeat) commit();
       } else if (event.key === ' ' && !event.repeat) {
-        if (start.by === 'keys') {
+        if (keys) {
           if (moving) settle();
           else moving = true;
           say(moving ? 'Arrow keys now move the selection.' : 'Arrow keys now resize the selection.');
         } else if (anchor) {
           moving = true;
+          moved = false;
         } else {
-          picking = !picking;
-          area = target = null;
-          follow(cursor);
+          pick(!picking);
         }
       } else if (event.key.toLowerCase() === 'c' && shot && !anchor && !picking) {
         const hex = loupe.look(shot, cursor);
@@ -252,9 +286,11 @@ export function select(start: Start): Promise<Capture | null> {
       if (event.key === 'Shift') {
         square = false;
         follow(cursor);
-      } else if (event.key === ' ' && moving && start.by !== 'keys') {
-        settle();
-      } else if (event.key.startsWith('Arrow') && start.by === 'keys') {
+      } else if (event.key === ' ' && moving && !keys) {
+        // A tap picks a window instead. After a move, the drag goes on.
+        if (moved) settle();
+        else pick(true);
+      } else if (event.key.startsWith('Arrow') && keys) {
         say(`${pill.textContent}${moving ? ', moved' : ''}`);
       }
     }, listen);
