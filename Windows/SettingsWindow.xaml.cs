@@ -52,6 +52,7 @@ public partial class SettingsWindow : Window
         AutoCopyCheck.IsChecked = _settings.AutoCopyToClipboard;
         AutoCorrectColorsCheck.IsChecked = _settings.AutoCorrectColors;
         ShowOverlayCheck.IsChecked = _settings.ShowQuickAccessOverlay;
+        HideAfterPasteCheck.IsChecked = _settings.HidePreviewAfterPaste;
         ShowGuidelinesCheck.IsChecked = _settings.ShowGuidelines;
         ShowLoupeCheck.IsChecked = _settings.ShowMagnifierLoupe;
         StartWithWindowsCheck.IsChecked = _settings.StartWithWindows || StartupManager.IsRegisteredForStartup();
@@ -234,6 +235,7 @@ public partial class SettingsWindow : Window
         _settings.AutoCopyToClipboard = AutoCopyCheck.IsChecked == true;
         _settings.AutoCorrectColors = AutoCorrectColorsCheck.IsChecked == true;
         _settings.ShowQuickAccessOverlay = ShowOverlayCheck.IsChecked == true;
+        _settings.HidePreviewAfterPaste = HideAfterPasteCheck.IsChecked == true;
         _settings.ShowGuidelines = ShowGuidelinesCheck.IsChecked == true;
         _settings.ShowMagnifierLoupe = ShowLoupeCheck.IsChecked == true;
 

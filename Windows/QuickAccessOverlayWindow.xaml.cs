@@ -458,7 +458,7 @@ public partial class QuickAccessOverlayWindow : Window
         CloseAndNotify();
     }
 
-    private void CloseAndNotify()
+    internal void CloseAndNotify()
     {
         if (_isDismissing) return;
         _isDismissing = true;

@@ -98,6 +98,17 @@ public static class ScreenshotStorageService
         encoder.Save(fs);
     }
 
+    private static WeakReference<BitmapSource>? _copiedImage;
+    private static uint _copySequence;
+
+    public static BitmapSource? GetCurrentCopiedImage()
+    {
+        if (_copySequence == 0 || _copySequence != NativeMethods.GetClipboardSequenceNumber())
+            return null;
+
+        return _copiedImage is not null && _copiedImage.TryGetTarget(out var image) ? image : null;
+    }
+
     public static void CopyImageToClipboard(BitmapSource image)
     {
         try
@@ -118,8 +129,11 @@ public static class ScreenshotStorageService
         catch
         {
             // Clipboard can occasionally be locked by another process; retry once
-            try { System.Windows.Clipboard.SetImage(image); } catch { }
+            try { System.Windows.Clipboard.SetImage(image); } catch { return; }
         }
+
+        _copySequence = NativeMethods.GetClipboardSequenceNumber();
+        _copiedImage = new WeakReference<BitmapSource>(image);
     }
 
     public static void CopyFileToClipboard(string filePath)
