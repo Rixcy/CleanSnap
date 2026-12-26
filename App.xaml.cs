@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using CleanSnap.Models;
 using CleanSnap.Services;
 using CleanSnap.Windows;
@@ -10,7 +11,8 @@ namespace CleanSnap;
 
 public partial class App : System.Windows.Application
 {
-    private Mutex? _singleInstanceMutex;
+    private SingleInstance? _instance;
+    private DispatcherTimer? _quitWhenIdle;
     private AppSettings _settings = null!;
     private GlobalHotkeyHook _hotkeyHook = null!;
     private DispatcherThread? _hookThread;
@@ -32,8 +34,10 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
-        _singleInstanceMutex = new Mutex(true, @"Local\CleanSnap_SingleInstance_Mutex", out bool createdNew);
-        if (!createdNew)
+        bool HasOption(string name) => e.Args.Contains(name, StringComparer.OrdinalIgnoreCase);
+        bool takeOver = HasOption("--take-over");
+        _instance = SingleInstance.Start(takeOver, () => Dispatcher.BeginInvoke(QuitWhenIdle));
+        if (_instance is null)
         {
             Shutdown();
             return;
@@ -57,22 +61,36 @@ public partial class App : System.Windows.Application
 
         InitializeTrayIcon();
 
-        bool forceOnboarding = e.Args.Any(a => a.Equals("--onboarding", StringComparison.OrdinalIgnoreCase));
-        if (!_settings.HasCompletedOnboarding || forceOnboarding)
+        // The copy this one replaced may have been in another folder
+        if (takeOver && StartupManager.IsRegisteredForStartup())
+            StartupManager.SetStartWithWindows(true);
+
+        if (!_settings.HasCompletedOnboarding || HasOption("--onboarding"))
         {
             OpenOnboarding();
         }
         else
         {
-            ShowReadyBalloon();
+            ShowReadyBalloon(takeOver ? "CleanSnap Updated" : "CleanSnap Ready");
         }
     }
 
-    private void ShowReadyBalloon()
+    /// <summary>Makes way for a newer copy without closing anything the user is looking at or recording.</summary>
+    private void QuitWhenIdle()
+    {
+        _quitWhenIdle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _quitWhenIdle.Tick += (_, _) =>
+        {
+            if (!_isCapturing && Windows.Count == 0) Shutdown();
+        };
+        _quitWhenIdle.Start();
+    }
+
+    private void ShowReadyBalloon(string title = "CleanSnap Ready")
     {
         _trayIcon?.ShowBalloonTip(
             2500,
-            "CleanSnap Ready",
+            title,
             $"Press {_settings.FormatHotkeyDisplay()} for a screenshot.\n{CaptureShortcut.RecordLabel} to start or stop recording.",
             WinForms.ToolTipIcon.None);
     }
@@ -400,8 +418,7 @@ public partial class App : System.Windows.Application
         }
         _trayIconGraphic?.Dispose();
         _recordingIcon?.Dispose();
-        _singleInstanceMutex?.ReleaseMutex();
-        _singleInstanceMutex?.Dispose();
+        _instance?.Dispose();
         base.OnExit(e);
     }
 }

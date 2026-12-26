@@ -146,6 +146,9 @@
                         Click="ResetHotkeyButton_Click"/>
             </Grid>
         </Border>
+        <CheckBox x:Name="ShareHotkeyCheck" Margin="0,8,0,0"
+                  Content="Leave the shortcut to the other computer while Deskflow controls it"
+                  ToolTip="For a keyboard shared through Deskflow. Its own screenshot shortcut then works there."/>
 
         <!-- Save Folder Section -->
         <TextBlock Text="SCREENSHOTS FOLDER" Style="{StaticResource SectionHeader}"/>

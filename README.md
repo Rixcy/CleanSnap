@@ -87,6 +87,7 @@ The script runs the capture model tests, builds both architectures, verifies the
 - Saves automatically to `%USERPROFILE%\screenshots` (`C:\Users\<You>\screenshots`) by default — customizable to any folder in Settings, with configurable PNG/JPEG format and filename prefix.
 - Optional auto-copy to clipboard (writes both DIB and lossless PNG streams so pasted screenshots stay crisp everywhere).
 - In Settings, enable **Hide Quick Access preview after paste (Ctrl+V)** to dismiss only the preview for the image still on the clipboard. The shortcut triggers dismissal even if the target app rejects the paste. Menu pastes leave previews open.
+- **Sharing a keyboard through [Deskflow](https://github.com/deskflow/deskflow)?** Turn on **Leave the shortcut to the other computer while Deskflow controls it** in Settings, so the same keys can take a screenshot there. This needs Deskflow's background service on this PC.
 - Single-instance system tray app with **Recent Captures** history and a **Start with Windows** toggle.
 
 ---
@@ -144,9 +145,15 @@ Run the compiled app:
 .\bin\Release\net8.0-windows10.0.19041.0\CleanSnap.exe
 ```
 
+### Update your own copy
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\update-windows.ps1
+```
+This builds the checkout into `%LOCALAPPDATA%\CleanSnap\builds` and starts the new version. It takes over from the running one once recording stops and its previews, pins and windows are closed, and updates **Start with Windows** if you use it. To update after every change, run it as your deploy or post-merge command.
+
 ### Capture checks
 
-Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, and padding checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels, clicks a preview card (windows appear briefly) and encodes and reopens a short synthetic video.
+Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, padding, and Deskflow checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and handing over to an update, clicks a preview card (windows appear briefly) and encodes and reopens a short synthetic video.
 
 ### Publish a self-contained single-file executable
 ```powershell
@@ -167,6 +174,7 @@ CleanSnap/
 │   ├── AppSettings.cs                # Persistent JSON preferences (%APPDATA%\CleanSnap)
 │   └── CaptureResult.cs              # Virtual desktop snapshot & cropped capture models
 ├── Services/
+│   ├── Deskflow.cs                   # Tells when Deskflow has moved the keyboard elsewhere
 │   ├── DispatcherThread.cs           # Own threads for the keyboard hook and for saving and copying
 │   ├── GlobalHotkeyHook.cs           # WH_KEYBOARD_LL hook with Win-key mask & recorder
 │   ├── NativeMethods.cs              # Win32 P/Invoke declarations
@@ -177,6 +185,7 @@ CleanSnap/
 │   ├── WindowPicker.cs               # Window bounds in desktop stacking order
 │   ├── WindowCapture.cs              # Isolated window frames from Windows Graphics Capture
 │   ├── ScreenshotStorageService.cs   # Auto-save, clipboard (DIB+PNG), OLE drag-and-drop
+│   ├── SingleInstance.cs             # One running copy, and handing over to a newer one
 │   ├── StartupManager.cs             # HKCU Run key integration for Start with Windows
 │   └── TrayIconFactory.cs            # Embedded multi-resolution tray icon loader
 ├── Windows/
