@@ -19,8 +19,8 @@ public partial class QuickAccessOverlayWindow : Window
     private readonly DispatcherTimer? _autoDismissTimer;
 
     private bool _isPointerDown;
-    private bool _isDraggingWindow;
-    private bool _isSwipingToDismiss;
+    private QuickAccessDragMode _dragMode = QuickAccessDragMode.None;
+    private bool _isExternalDragging;
     private bool _isDismissing;
     private System.Windows.Point _pointerDownScreen;
     private System.Windows.Point _lastMoveScreen;
@@ -30,6 +30,8 @@ public partial class QuickAccessOverlayWindow : Window
     private System.Windows.Point _dockedPosition;
     private DateTime _lastClickTime = DateTime.MinValue;
 
+    private bool IsDraggingWindow => _dragMode is QuickAccessDragMode.SwipeDismiss or QuickAccessDragMode.PinWindow;
+
     private int _hWheelAccum;
     private DateTime _lastHWheelTime = DateTime.MinValue;
     private HwndSource? _hwndSource;
@@ -37,7 +39,18 @@ public partial class QuickAccessOverlayWindow : Window
     public CaptureResult Capture => _capture;
 
     public event Action<QuickAccessOverlayWindow, System.Windows.Point?>? PinRequested;
+    public event Action<QuickAccessOverlayWindow>? ZoomRequested;
     public event Action<QuickAccessOverlayWindow>? Dismissed;
+
+    /// <summary>Where the thumbnail sits on screen in DIPs, so the zoomed window can grow out of it.</summary>
+    public Rect ThumbnailBounds
+    {
+        get
+        {
+            var offset = PreviewImage.TranslatePoint(new System.Windows.Point(0, 0), this);
+            return new Rect(Left + offset.X, Top + offset.Y, PreviewImage.ActualWidth, PreviewImage.ActualHeight);
+        }
+    }
 
     public QuickAccessOverlayWindow(CaptureResult capture, AppSettings settings, string? initialToast = null)
     {
@@ -86,7 +99,7 @@ public partial class QuickAccessOverlayWindow : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WmMouseHWheel && !_isDismissing && !_isDraggingWindow)
+        if (msg == WmMouseHWheel && !_isDismissing && !IsDraggingWindow && !_isExternalDragging)
         {
             short delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
             if ((DateTime.UtcNow - _lastHWheelTime).TotalMilliseconds > 280)
@@ -114,7 +127,7 @@ public partial class QuickAccessOverlayWindow : Window
     public void SetDockedPosition(double left, double top, bool animate = true)
     {
         _dockedPosition = new System.Windows.Point(left, top);
-        if (_isDraggingWindow || _isDismissing) return;
+        if (IsDraggingWindow || _isExternalDragging || _isDismissing) return;
 
         if (!animate || !IsLoaded)
         {
@@ -153,16 +166,26 @@ public partial class QuickAccessOverlayWindow : Window
         BeginAnimation(OpacityProperty, fadeAnim);
     }
 
+    /// <summary>
+    /// Stops running animations with the card exactly where it is. Clearing an animation alone would drop
+    /// back to the value underneath it, which after the entrance is an opacity of 0.
+    /// </summary>
+    private void FreezeAnimations()
+    {
+        foreach (var property in new[] { LeftProperty, TopProperty, OpacityProperty })
+        {
+            SetValue(property, GetValue(property));
+            BeginAnimation(property, null);
+        }
+    }
+
     private void SwipeOutAndDismiss()
     {
         if (_isDismissing) return;
         _isDismissing = true;
         _autoDismissTimer?.Stop();
         _toastTimer.Stop();
-
-        BeginAnimation(LeftProperty, null);
-        BeginAnimation(TopProperty, null);
-        BeginAnimation(OpacityProperty, null);
+        FreezeAnimations();
 
         double direction = _settings.IsRightCorner ? 1.0 : -1.0;
         double targetLeft = _dockedPosition.X + direction * (Width + 40);
@@ -194,13 +217,13 @@ public partial class QuickAccessOverlayWindow : Window
     private void Window_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
         _autoDismissTimer?.Stop();
-        SetActionsVisible(!_isDraggingWindow && !_isDismissing);
+        SetActionsVisible(!IsDraggingWindow && !_isExternalDragging && !_isDismissing);
     }
 
     private void Window_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
     {
         SetActionsVisible(false);
-        if (!_isDraggingWindow)
+        if (!IsDraggingWindow && !_isExternalDragging)
             _autoDismissTimer?.Start();
     }
 
@@ -224,14 +247,12 @@ public partial class QuickAccessOverlayWindow : Window
         }
         _lastClickTime = DateTime.UtcNow;
 
-        // Clear any running position/opacity animations so manual drag/swipe works cleanly
-        BeginAnimation(LeftProperty, null);
-        BeginAnimation(TopProperty, null);
-        BeginAnimation(OpacityProperty, null);
+        // Stop any running position/opacity animations so manual drag/swipe works cleanly
+        FreezeAnimations();
+        Opacity = 1.0;
 
         _isPointerDown = true;
-        _isDraggingWindow = false;
-        _isSwipingToDismiss = false;
+        _dragMode = QuickAccessDragMode.None;
         _pointerDownScreen = PointToScreen(e.GetPosition(this));
         _lastMoveScreen = _pointerDownScreen;
         _lastMoveTime = DateTime.UtcNow;
@@ -242,112 +263,145 @@ public partial class QuickAccessOverlayWindow : Window
 
     private void PreviewSurface_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (!_isPointerDown || _isDismissing || e.LeftButton != MouseButtonState.Pressed)
+        if (!_isPointerDown || _isDismissing || _isExternalDragging || e.LeftButton != MouseButtonState.Pressed)
             return;
 
         var currentScreen = PointToScreen(e.GetPosition(this));
         double dxPhys = currentScreen.X - _pointerDownScreen.X;
         double dyPhys = currentScreen.Y - _pointerDownScreen.Y;
-        double dist = Math.Sqrt(dxPhys * dxPhys + dyPhys * dyPhys);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        double dxDip = dxPhys / dpi.DpiScaleX;
+        double dyDip = dyPhys / dpi.DpiScaleY;
 
-        // Holding Ctrl while dragging starts external OLE file drag into Slack/Discord/browsers
-        if (!_isDraggingWindow && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && dist > 6)
+        if (_dragMode == QuickAccessDragMode.None)
         {
-            _isPointerDown = false;
-            PreviewSurface.ReleaseMouseCapture();
-            ScreenshotStorageService.StartExternalFileDrag(PreviewSurface, _capture, _settings);
-            return;
-        }
+            var mode = QuickAccessDragGesture.ClassifyStart(
+                dxDip,
+                dyDip,
+                _settings.IsRightCorner,
+                Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
 
-        if (!_isDraggingWindow && dist > 8)
-        {
-            _isDraggingWindow = true;
+            if (mode == QuickAccessDragMode.None)
+                return;
+
+            if (mode == QuickAccessDragMode.ExternalFileDrag)
+            {
+                _lastClickTime = DateTime.MinValue;
+                RunExternalFileDrag();
+                return;
+            }
+
+            _lastClickTime = DateTime.MinValue;
+            _dragMode = mode;
             _autoDismissTimer?.Stop();
             SetActionsVisible(false);
         }
 
-        if (_isDraggingWindow)
+        // Track instantaneous horizontal velocity for crisp flick-to-dismiss
+        var now = DateTime.UtcNow;
+        double dt = (now - _lastMoveTime).TotalSeconds;
+        if (dt > 0.004)
         {
-            var dpi = VisualTreeHelper.GetDpi(this);
-            double dxDip = dxPhys / dpi.DpiScaleX;
-            double dyDip = dyPhys / dpi.DpiScaleY;
-
-            // Track instantaneous horizontal velocity for crisp flick-to-dismiss
-            var now = DateTime.UtcNow;
-            double dt = (now - _lastMoveTime).TotalSeconds;
-            if (dt > 0.004)
-            {
-                double stepDxDip = (currentScreen.X - _lastMoveScreen.X) / dpi.DpiScaleX;
-                _lastHorizontalVelocityDipPerSec = stepDxDip / dt;
-                _lastMoveScreen = currentScreen;
-                _lastMoveTime = now;
-            }
-
-            // Positive edgePush means pulling toward the docked edge (left for Left corners, right for Right corners)
-            double edgePush = _settings.IsRightCorner ? dxDip : -dxDip;
-            bool swipingTowardEdge = edgePush > 14 && edgePush > Math.Abs(dyDip) * 0.75;
-            _isSwipingToDismiss = swipingTowardEdge;
-
-            if (swipingTowardEdge)
-            {
-                // Glide smoothly along the edge rail while fading out
-                Left = _windowOriginAtDragStart.X + dxDip;
-                Top = _windowOriginAtDragStart.Y + dyDip * 0.2;
-                Opacity = Math.Clamp(1.0 - (edgePush / 200.0), 0.35, 1.0);
-
-                DragPinHint.Visibility = Visibility.Collapsed;
-                SwipeDismissHintText.Text = _settings.IsRightCorner ? "Release to dismiss →" : "← Release to dismiss";
-                SwipeDismissHint.Visibility = edgePush >= 44 ? Visibility.Visible : Visibility.Collapsed;
-                CardBorder.BorderBrush = edgePush >= 44
-                    ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(239, 68, 68))
-                    : new SolidColorBrush(System.Windows.Media.Color.FromArgb(120, 239, 68, 68));
-            }
-            else
-            {
-                // Free drag onto screen to pin
-                Left = _windowOriginAtDragStart.X + dxDip;
-                Top = _windowOriginAtDragStart.Y + dyDip;
-                Opacity = 1.0;
-
-                double movedFromDock = Math.Sqrt(
-                    Math.Pow(Left - _dockedPosition.X, 2) +
-                    Math.Pow(Top - _dockedPosition.Y, 2));
-
-                bool farEnoughToPin = movedFromDock > 36;
-                SwipeDismissHint.Visibility = Visibility.Collapsed;
-                DragPinHint.Visibility = farEnoughToPin ? Visibility.Visible : Visibility.Collapsed;
-                CardBorder.BorderBrush = farEnoughToPin
-                    ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(56, 189, 248))
-                    : new SolidColorBrush(System.Windows.Media.Color.FromArgb(61, 255, 255, 255));
-            }
+            double stepDxDip = (currentScreen.X - _lastMoveScreen.X) / dpi.DpiScaleX;
+            _lastHorizontalVelocityDipPerSec = stepDxDip / dt;
+            _lastMoveScreen = currentScreen;
+            _lastMoveTime = now;
         }
+
+        if (_dragMode == QuickAccessDragMode.SwipeDismiss)
+        {
+            // Glide smoothly along the edge rail while fading out
+            double edgePush = Math.Max(0, QuickAccessDragGesture.EdgePush(dxDip, _settings.IsRightCorner));
+            double clampedDxDip = _settings.IsRightCorner ? edgePush : -edgePush;
+            Left = _windowOriginAtDragStart.X + clampedDxDip;
+            Top = _windowOriginAtDragStart.Y + dyDip * 0.2;
+            Opacity = Math.Clamp(1.0 - (edgePush / 200.0), 0.35, 1.0);
+
+            DragPinHint.Visibility = Visibility.Collapsed;
+            SwipeDismissHintText.Text = _settings.IsRightCorner ? "Release to dismiss →" : "← Release to dismiss";
+            SwipeDismissHint.Visibility = edgePush >= 44 ? Visibility.Visible : Visibility.Collapsed;
+            CardBorder.BorderBrush = edgePush >= 44
+                ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(239, 68, 68))
+                : new SolidColorBrush(System.Windows.Media.Color.FromArgb(120, 239, 68, 68));
+        }
+        else if (_dragMode == QuickAccessDragMode.PinWindow)
+        {
+            // Ctrl+Drag moves card onto screen to pin at drop location
+            Left = _windowOriginAtDragStart.X + dxDip;
+            Top = _windowOriginAtDragStart.Y + dyDip;
+            Opacity = 1.0;
+
+            double movedFromDock = Math.Sqrt(
+                Math.Pow(Left - _dockedPosition.X, 2) +
+                Math.Pow(Top - _dockedPosition.Y, 2));
+
+            bool farEnoughToPin = movedFromDock > QuickAccessDragGesture.PinDistanceThresholdDip;
+            SwipeDismissHint.Visibility = Visibility.Collapsed;
+            DragPinHint.Visibility = farEnoughToPin ? Visibility.Visible : Visibility.Collapsed;
+            CardBorder.BorderBrush = farEnoughToPin
+                ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(56, 189, 248))
+                : new SolidColorBrush(System.Windows.Media.Color.FromArgb(61, 255, 255, 255));
+        }
+    }
+
+    private void RunExternalFileDrag()
+    {
+        _isPointerDown = false;
+        _dragMode = QuickAccessDragMode.None;
+        _isExternalDragging = true;
+        _autoDismissTimer?.Stop();
+        SetActionsVisible(false);
+        PreviewSurface.ReleaseMouseCapture();
+
+        System.Windows.DragDropEffects effect = System.Windows.DragDropEffects.None;
+        try
+        {
+            effect = ScreenshotStorageService.StartExternalFileDrag(PreviewSurface, _capture, _settings);
+        }
+        finally
+        {
+            _isExternalDragging = false;
+        }
+
+        if (_isDismissing)
+            return;
+
+        if (effect != System.Windows.DragDropEffects.None)
+        {
+            CloseAndNotify();
+            return;
+        }
+
+        // Ensure the card settles cleanly if grabbed mid-entrance animation
+        BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(140)));
+        SetDockedPosition(_dockedPosition.X, _dockedPosition.Y, animate: true);
+
+        if (IsMouseOver)
+            SetActionsVisible(true);
+        else
+            _autoDismissTimer?.Start();
     }
 
     private void PreviewSurface_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (!_isPointerDown) return;
         _isPointerDown = false;
+        var mode = _dragMode;
+        _dragMode = QuickAccessDragMode.None;
         PreviewSurface.ReleaseMouseCapture();
 
-        if (_isDraggingWindow)
+        if (mode is QuickAccessDragMode.SwipeDismiss or QuickAccessDragMode.PinWindow)
         {
-            _isDraggingWindow = false;
-            DragPinHint.Visibility = Visibility.Collapsed;
-            SwipeDismissHint.Visibility = Visibility.Collapsed;
-            CardBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(61, 255, 255, 255));
+            ResetDragVisuals();
 
             double dxDip = Left - _dockedPosition.X;
-            double edgePush = _settings.IsRightCorner ? dxDip : -dxDip;
+            double edgePush = QuickAccessDragGesture.EdgePush(dxDip, _settings.IsRightCorner);
             double edgeVelocity = _settings.IsRightCorner
                 ? _lastHorizontalVelocityDipPerSec
                 : -_lastHorizontalVelocityDipPerSec;
 
-            bool shouldSwipeDismiss = _isSwipingToDismiss &&
-                (edgePush >= 48 || (edgePush >= 20 && edgeVelocity >= 380));
-
-            _isSwipingToDismiss = false;
-
-            if (shouldSwipeDismiss)
+            if (mode == QuickAccessDragMode.SwipeDismiss &&
+                QuickAccessDragGesture.ShouldDismissOnSwipeRelease(edgePush, edgeVelocity))
             {
                 SwipeOutAndDismiss();
                 return;
@@ -360,16 +414,44 @@ public partial class QuickAccessOverlayWindow : Window
                 Math.Pow(Left - _dockedPosition.X, 2) +
                 Math.Pow(Top - _dockedPosition.Y, 2));
 
-            if (movedFromDock > 36 && edgePush < 10)
+            if (mode == QuickAccessDragMode.PinWindow &&
+                QuickAccessDragGesture.ShouldPinOnRelease(movedFromDock, edgePush))
             {
-                // Detach into a zoomable pinned window right where the user dropped it!
+                // Detach into a zoomable pinned window right where the user dropped it
                 PinAt(new System.Windows.Point(Left, Top));
                 return;
             }
 
             // Snap smoothly back to docked corner
             SetDockedPosition(_dockedPosition.X, _dockedPosition.Y, animate: true);
+            return;
         }
+
+        // A plain click zooms the screenshot; the card finishes docking if it was clicked mid-animation
+        SetDockedPosition(_dockedPosition.X, _dockedPosition.Y, animate: true);
+        ZoomRequested?.Invoke(this);
+    }
+
+    private void PreviewSurface_LostMouseCapture(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_isPointerDown) return;
+        _isPointerDown = false;
+        bool wasDraggingWindow = IsDraggingWindow;
+        _dragMode = QuickAccessDragMode.None;
+
+        if (wasDraggingWindow && !_isDismissing)
+        {
+            ResetDragVisuals();
+            BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(140)));
+            SetDockedPosition(_dockedPosition.X, _dockedPosition.Y, animate: true);
+        }
+    }
+
+    private void ResetDragVisuals()
+    {
+        DragPinHint.Visibility = Visibility.Collapsed;
+        SwipeDismissHint.Visibility = Visibility.Collapsed;
+        CardBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(61, 255, 255, 255));
     }
 
     // Copy closes the card like CleanShot X; Alt+click copies and keeps it open.
@@ -458,7 +540,7 @@ public partial class QuickAccessOverlayWindow : Window
         CloseAndNotify();
     }
 
-    private void CloseAndNotify()
+    internal void CloseAndNotify()
     {
         if (_isDismissing) return;
         _isDismissing = true;

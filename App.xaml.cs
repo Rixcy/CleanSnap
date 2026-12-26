@@ -45,6 +45,11 @@ public partial class App : System.Windows.Application
         _hotkeyHook = new GlobalHotkeyHook();
         _hotkeyHook.Configure(_settings);
         _hotkeyHook.HotkeyPressed += record => Dispatcher.BeginInvoke(() => StartCapture(record, delayMs: 0));
+        _hotkeyHook.PastePressed += () =>
+        {
+            if (_settings.HidePreviewAfterPaste && ScreenshotStorageService.GetCurrentCopiedImage() is { } image)
+                Dispatcher.BeginInvoke(() => _overlayManager.DismissPreviewForImage(image));
+        };
         _hotkeyHook.Install();
 
         InitializeTrayIcon();
