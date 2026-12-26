@@ -172,7 +172,7 @@
             <Grid>
                 <!-- STEP 1: Capture Shortcut -->
                 <StackPanel x:Name="Step1Panel" Visibility="Visible">
-                    <TextBlock Text="Choose your capture shortcut"
+                    <TextBlock Text="Choose your screenshot shortcut"
                                FontSize="16"
                                FontWeight="SemiBold"
                                Foreground="White"/>
@@ -201,7 +201,7 @@
                                            FontWeight="Bold"
                                            Foreground="#38BDF8"/>
                                 <TextBlock x:Name="HotkeyHintText"
-                                           Text="Intercepts Win + Shift + S globally while CleanSnap is running"
+                                           Text="Record video with Win + Shift + 5"
                                            FontSize="11.5"
                                            Foreground="#94A3B8"
                                            Margin="0,3,0,0"/>
@@ -228,7 +228,7 @@
                             CornerRadius="7"
                             Padding="10,8"
                             Margin="0,14,0,0">
-                        <TextBlock Text="Tip: You can also left-click the CleanSnap icon in your system tray anytime to start a capture."
+                        <TextBlock Text="Press Space to pick a window in either mode. Press Win + Shift + 5 again to stop and save a recording."
                                    TextWrapping="Wrap"
                                    FontSize="12"
                                    Foreground="#BAE6FD"/>

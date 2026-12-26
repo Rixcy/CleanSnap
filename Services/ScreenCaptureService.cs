@@ -1,6 +1,4 @@
 using System.Drawing;
-using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -25,76 +23,24 @@ public static class ScreenCaptureService
         if (width <= 0) width = 1920;
         if (height <= 0) height = 1080;
 
-        IntPtr screenDc = NativeMethods.GetDC(IntPtr.Zero);
-        IntPtr memDc = IntPtr.Zero;
-        IntPtr hBitmap = IntPtr.Zero;
-        IntPtr oldBitmap = IntPtr.Zero;
+        using var region = new RegionFrame(new Rectangle(left, top, width, height));
+        var pixels = region.Capture(includeCursor: false);
+        for (int i = 3; i < pixels.Length; i += 4)
+            pixels[i] = 255;
 
-        try
+        int stride = width * 4;
+        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+        bitmap.Freeze();
+        return new VirtualScreenSnapshot
         {
-            memDc = NativeMethods.CreateCompatibleDC(screenDc);
-            hBitmap = NativeMethods.CreateCompatibleBitmap(screenDc, width, height);
-            oldBitmap = NativeMethods.SelectObject(memDc, hBitmap);
-
-            NativeMethods.BitBlt(
-                memDc, 0, 0, width, height,
-                screenDc, left, top,
-                NativeMethods.SRCCOPY | NativeMethods.CAPTUREBLT);
-
-            NativeMethods.SelectObject(memDc, oldBitmap);
-            oldBitmap = IntPtr.Zero;
-
-            using var gdiBitmap = Image.FromHbitmap(hBitmap);
-            var rect = new Rectangle(0, 0, width, height);
-            var bitmapData = gdiBitmap.LockBits(rect, ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-            try
-            {
-                int stride = Math.Abs(bitmapData.Stride);
-                var pixels = new byte[stride * height];
-                Marshal.Copy(bitmapData.Scan0, pixels, 0, pixels.Length);
-
-                // Force opaque alpha channel so WPF displays crisp colors without transparency artifacts
-                for (int i = 3; i < pixels.Length; i += 4)
-                    pixels[i] = 255;
-
-                var bmpSource = BitmapSource.Create(
-                    width,
-                    height,
-                    96.0,
-                    96.0,
-                    PixelFormats.Bgra32,
-                    null,
-                    pixels,
-                    stride);
-                bmpSource.Freeze();
-
-                return new VirtualScreenSnapshot
-                {
-                    Bitmap = bmpSource,
-                    BgraPixels = pixels,
-                    Stride = stride,
-                    VirtualLeft = left,
-                    VirtualTop = top,
-                    Width = width,
-                    Height = height
-                };
-            }
-            finally
-            {
-                gdiBitmap.UnlockBits(bitmapData);
-            }
-        }
-        finally
-        {
-            if (oldBitmap != IntPtr.Zero && memDc != IntPtr.Zero)
-                NativeMethods.SelectObject(memDc, oldBitmap);
-            if (hBitmap != IntPtr.Zero)
-                NativeMethods.DeleteObject(hBitmap);
-            if (memDc != IntPtr.Zero)
-                NativeMethods.DeleteDC(memDc);
-            if (screenDc != IntPtr.Zero)
-                NativeMethods.ReleaseDC(IntPtr.Zero, screenDc);
-        }
+            Bitmap = bitmap,
+            BgraPixels = pixels,
+            Stride = stride,
+            VirtualLeft = left,
+            VirtualTop = top,
+            Width = width,
+            Height = height
+        };
     }
 
     public static CaptureResult CropRegion(VirtualScreenSnapshot snapshot, Int32Rect physicalRect, bool autoCorrectColors = false)

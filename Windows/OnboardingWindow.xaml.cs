@@ -141,11 +141,10 @@ public partial class OnboardingWindow : Window
             return true;
         }
 
-        bool isFunctionOrPrtSc = vk == 0x2C || (vk >= 0x70 && vk <= 0x87);
-        if (!win && !ctrl && !alt && !shift && !isFunctionOrPrtSc)
+        var shortcut = new CaptureShortcut(vk, win, ctrl, alt, shift);
+        if (shortcut.ScreenshotError is { } error)
         {
-            Dispatcher.BeginInvoke(() =>
-                HotkeyHintText.Text = "Include a modifier (Win/Ctrl/Alt/Shift) or use a Function/PrtSc key");
+            Dispatcher.BeginInvoke(() => HotkeyHintText.Text = error);
             return true;
         }
 
@@ -169,7 +168,7 @@ public partial class OnboardingWindow : Window
         _hotkeyHook.KeyRecorderCallback = null;
         _hotkeyHook.IsPaused = false;
         RecordHotkeyButton.Content = "Change...";
-        HotkeyHintText.Text = "Global capture hotkey active across all apps";
+        HotkeyHintText.Text = "Record video with Win + Shift + 5";
     }
 
     private void ResetHotkeyButton_Click(object sender, RoutedEventArgs e)
@@ -181,7 +180,7 @@ public partial class OnboardingWindow : Window
         _pendingShift = true;
         _pendingVk = 0x53; // 'S'
         UpdateHotkeyPreview();
-        HotkeyHintText.Text = "Intercepts Win + Shift + S globally while CleanSnap is running";
+        HotkeyHintText.Text = "Record video with Win + Shift + 5";
     }
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
