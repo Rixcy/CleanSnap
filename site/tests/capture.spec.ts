@@ -101,6 +101,18 @@ test('Alt + click copies and keeps the preview, and Save names the file as the a
   expect((await download).suggestedFilename()).toMatch(/^CleanSnap \d{4}-\d\d-\d\d at \d\d\.\d\d\.\d\d\.png$/);
 });
 
+test('says so when the browser has no clipboard', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await open(page);
+  await drag(page, { x: 200, y: 200 }, { x: 700, y: 500 });
+  await preview(page).getByRole('button', { name: 'Copy' }).press('Enter');
+  await expect(preview(page).locator('.toast')).toHaveText('Copying is blocked here. Save works.');
+  await preview(page).getByRole('button', { name: 'Pin to the screen' }).press('Enter');
+  const pin = page.getByRole('group', { name: 'Pinned capture' });
+  await pin.getByRole('button', { name: 'Copy' }).press('Enter');
+  await expect(pin.locator('.status')).toHaveText('Copying is blocked here');
+});
+
 test('a preview can be flicked away, dragged out as a pin, or dropped into the chat', async ({ page }) => {
   const box = () => preview(page).boundingBox().then((area) => ({ x: area!.x + area!.width / 2, y: area!.y + 20 }));
 

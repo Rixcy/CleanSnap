@@ -211,7 +211,8 @@ export function select(start: Start): Promise<Capture | null> {
         square = start.by !== 'keys';
         return follow(cursor);
       }
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // Reload, developer tools and the like still belong to the browser.
+      if (event.ctrlKey || event.metaKey || event.altKey || /^F\d/.test(event.key)) return;
       event.preventDefault();
       event.stopPropagation();
       const step = event.shiftKey ? 10 : 1;
