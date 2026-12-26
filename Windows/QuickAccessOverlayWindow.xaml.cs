@@ -37,7 +37,18 @@ public partial class QuickAccessOverlayWindow : Window
     public CaptureResult Capture => _capture;
 
     public event Action<QuickAccessOverlayWindow, System.Windows.Point?>? PinRequested;
+    public event Action<QuickAccessOverlayWindow>? ZoomRequested;
     public event Action<QuickAccessOverlayWindow>? Dismissed;
+
+    /// <summary>Where the thumbnail sits on screen in DIPs, so the zoomed window can grow out of it.</summary>
+    public Rect ThumbnailBounds
+    {
+        get
+        {
+            var offset = PreviewImage.TranslatePoint(new System.Windows.Point(0, 0), this);
+            return new Rect(Left + offset.X, Top + offset.Y, PreviewImage.ActualWidth, PreviewImage.ActualHeight);
+        }
+    }
 
     public QuickAccessOverlayWindow(CaptureResult capture, AppSettings settings, string? initialToast = null)
     {
@@ -153,16 +164,26 @@ public partial class QuickAccessOverlayWindow : Window
         BeginAnimation(OpacityProperty, fadeAnim);
     }
 
+    /// <summary>
+    /// Stops running animations with the card exactly where it is. Clearing an animation alone would drop
+    /// back to the value underneath it, which after the entrance is an opacity of 0.
+    /// </summary>
+    private void FreezeAnimations()
+    {
+        foreach (var property in new[] { LeftProperty, TopProperty, OpacityProperty })
+        {
+            SetValue(property, GetValue(property));
+            BeginAnimation(property, null);
+        }
+    }
+
     private void SwipeOutAndDismiss()
     {
         if (_isDismissing) return;
         _isDismissing = true;
         _autoDismissTimer?.Stop();
         _toastTimer.Stop();
-
-        BeginAnimation(LeftProperty, null);
-        BeginAnimation(TopProperty, null);
-        BeginAnimation(OpacityProperty, null);
+        FreezeAnimations();
 
         double direction = _settings.IsRightCorner ? 1.0 : -1.0;
         double targetLeft = _dockedPosition.X + direction * (Width + 40);
@@ -224,10 +245,9 @@ public partial class QuickAccessOverlayWindow : Window
         }
         _lastClickTime = DateTime.UtcNow;
 
-        // Clear any running position/opacity animations so manual drag/swipe works cleanly
-        BeginAnimation(LeftProperty, null);
-        BeginAnimation(TopProperty, null);
-        BeginAnimation(OpacityProperty, null);
+        // Stop any running position/opacity animations so manual drag/swipe works cleanly
+        FreezeAnimations();
+        Opacity = 1.0;
 
         _isPointerDown = true;
         _isDraggingWindow = false;
@@ -369,7 +389,12 @@ public partial class QuickAccessOverlayWindow : Window
 
             // Snap smoothly back to docked corner
             SetDockedPosition(_dockedPosition.X, _dockedPosition.Y, animate: true);
+            return;
         }
+
+        // A plain click zooms the screenshot; the card finishes docking if it was clicked mid-animation
+        SetDockedPosition(_dockedPosition.X, _dockedPosition.Y, animate: true);
+        ZoomRequested?.Invoke(this);
     }
 
     // Copy closes the card like CleanShot X; Alt+click copies and keeps it open.
