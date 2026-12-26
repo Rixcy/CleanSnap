@@ -47,7 +47,7 @@ final class Previews: NSObject {
         let card = Card(frame: CGRect(origin: .zero, size: panel.frame.size))
         card.image = capture.image
         card.imageScaling = .scaleProportionallyUpOrDown
-        card.toolTip = "Click to copy • Drag to pin • ⌘-drag to share • Right-click for more"
+        card.toolTip = "Click to copy • Drag into apps • ⌘-drag to pin • Right-click for more"
         card.wantsLayer = true
         card.layer?.cornerRadius = 8
         card.layer?.masksToBounds = true
@@ -66,7 +66,7 @@ final class Previews: NSObject {
         panel.orderFrontRegardless()
         if settings.timeout > 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(settings.timeout)) { [weak card] in
-                card?.dismiss()
+                card?.dismissIfIdle()
             }
         }
         if settings.autoSave { _ = file(for: capture) }
@@ -189,32 +189,73 @@ private final class Card: NSImageView, NSDraggingSource {
     private var start = CGPoint.zero
     private var origin = CGPoint.zero
     private var swipe: CGFloat = 0
+    private var dragMode: DragAction = .none
+
+    func dismissIfIdle() {
+        if dragMode == .none { dismiss() }
+    }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
         start = NSEvent.mouseLocation
         origin = window?.frame.origin ?? .zero
+        dragMode = .none
     }
 
     override func mouseDragged(with event: NSEvent) {
-        if event.modifierFlags.contains(.command), let url = file(), let image {
-            let item = NSDraggingItem(pasteboardWriter: url as NSURL)
-            item.setDraggingFrame(bounds, contents: image)
-            window?.setFrameOrigin(origin)
-            beginDraggingSession(with: [item], event: event, source: self)
-            return
-        }
-        let p = NSEvent.mouseLocation
-        window?.setFrameOrigin(CGPoint(x: origin.x + p.x - start.x, y: origin.y + p.y - start.y))
-    }
-    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
-
-    override func mouseUp(with event: NSEvent) {
+        if dragMode == .external { return }
         let p = NSEvent.mouseLocation
         let dx = p.x - start.x
-        if corner().dismisses(dx) { dismiss() }
-        else if hypot(dx, p.y - start.y) > 6 { pin(p) }
-        else { copyCapture(); dismiss() }
+        let dy = p.y - start.y
+        if dragMode == .none {
+            let action = corner().dragAction(dx: dx, dy: dy, pinModifier: event.modifierFlags.contains(.command))
+            guard action != .none else { return }
+            dragMode = action
+            if action == .external {
+                window?.setFrameOrigin(origin)
+                if let url = file(), let image {
+                    let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+                    item.setDraggingFrame(bounds, contents: image)
+                    beginDraggingSession(with: [item], event: event, source: self)
+                } else {
+                    dragMode = .none
+                }
+                return
+            }
+        }
+        if dragMode == .swipe {
+            let push = max(0, corner().edgePush(dx))
+            let clampedDx = corner().left ? -push : push
+            window?.setFrameOrigin(CGPoint(x: origin.x + clampedDx, y: origin.y + dy * 0.2))
+        } else if dragMode == .pin {
+            window?.setFrameOrigin(CGPoint(x: origin.x + dx, y: origin.y + dy))
+        }
+    }
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        dragMode = .none
+        if !operation.isEmpty { dismiss() }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let mode = dragMode
+        dragMode = .none
+        let p = NSEvent.mouseLocation
+        let dx = p.x - start.x
+        switch mode {
+        case .external:
+            break
+        case .swipe:
+            if corner().dismisses(dx) { dismiss() }
+            else { window?.setFrameOrigin(origin) }
+        case .pin:
+            if corner().dismisses(dx) { dismiss() }
+            else if hypot(dx, p.y - start.y) > 6 { pin(p) }
+            else { window?.setFrameOrigin(origin) }
+        case .none:
+            copyCapture()
+            dismiss()
+        }
     }
     override func scrollWheel(with event: NSEvent) {
         if event.phase.contains(.began) { swipe = 0 }

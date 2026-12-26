@@ -1,5 +1,12 @@
 import Foundation
 
+enum DragAction: Equatable {
+    case none
+    case swipe
+    case external
+    case pin
+}
+
 enum Corner: String, Codable, CaseIterable {
     case topLeft = "Top left", topRight = "Top right"
     case bottomLeft = "Bottom left", bottomRight = "Bottom right"
@@ -7,7 +14,16 @@ enum Corner: String, Codable, CaseIterable {
     var left: Bool { self == .topLeft || self == .bottomLeft }
     var top: Bool { self == .topLeft || self == .topRight }
 
-    func dismisses(_ dx: CGFloat) -> Bool { (left ? -dx : dx) >= 50 }
+    func edgePush(_ dx: CGFloat) -> CGFloat { left ? -dx : dx }
+    func dismisses(_ dx: CGFloat) -> Bool { edgePush(dx) >= 50 }
+
+    func dragAction(dx: CGFloat, dy: CGFloat, pinModifier: Bool) -> DragAction {
+        guard hypot(dx, dy) > 6 else { return .none }
+        if pinModifier { return .pin }
+        let push = edgePush(dx)
+        if push > 0 && push > abs(dy) * 0.75 { return .swipe }
+        return .external
+    }
 }
 
 struct Shortcut: Codable, Equatable {

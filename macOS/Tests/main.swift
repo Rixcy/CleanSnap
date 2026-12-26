@@ -17,6 +17,14 @@ for scale in [1.0, 1.5, 2.0] {
 }
 assert(Corner.topLeft.dismisses(-60) && !Corner.topRight.dismisses(-60))
 assert(Corner.bottomRight.dismisses(50) && !Corner.bottomLeft.dismisses(50))
+assert(Corner.bottomLeft.dragAction(dx: 3, dy: 2, pinModifier: false) == .none)
+assert(Corner.bottomLeft.dragAction(dx: 12, dy: 8, pinModifier: false) == .external)
+assert(Corner.bottomLeft.dragAction(dx: -3, dy: 12, pinModifier: false) == .external)
+assert(Corner.bottomLeft.dragAction(dx: -12, dy: 2, pinModifier: false) == .swipe)
+assert(Corner.bottomLeft.dragAction(dx: 12, dy: 8, pinModifier: true) == .pin)
+assert(Corner.bottomRight.dragAction(dx: -12, dy: 4, pinModifier: false) == .external)
+assert(Corner.bottomRight.dragAction(dx: 12, dy: 2, pinModifier: false) == .swipe)
+assert(Corner.bottomRight.dragAction(dx: -12, dy: 4, pinModifier: true) == .pin)
 let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 defer { try? FileManager.default.removeItem(at: folder) }
 let now = Date()

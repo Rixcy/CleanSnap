@@ -186,7 +186,7 @@ struct SetupView: View {
     private var previews: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Choose a preview corner").font(.system(size: 16, weight: .semibold))
-            hint("Swipe toward the edge to dismiss. Drag inward to pin. Command-drag to share a file.")
+            hint("Swipe toward the edge to dismiss. Drag inward into another app. Command-drag to pin.")
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
                 ForEach(Corner.allCases, id: \.self) { corner in
                     Button { model.draft.corner = corner } label: { Text(corner.rawValue).frame(maxWidth: .infinity) }
