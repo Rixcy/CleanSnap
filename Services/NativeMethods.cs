@@ -2,6 +2,14 @@ using System.Runtime.InteropServices;
 
 namespace CleanSnap.Services;
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct BitmapInfoHeader
+{
+    public int Size, Width, Height;
+    public ushort Planes, BitCount;
+    public int Compression, SizeImage, XPelsPerMeter, YPelsPerMeter, ClrUsed, ClrImportant;
+}
+
 internal static class NativeMethods
 {
     [DllImport("user32.dll")]

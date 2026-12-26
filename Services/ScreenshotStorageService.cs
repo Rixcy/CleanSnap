@@ -13,11 +13,19 @@ public static class ScreenshotStorageService
     // Encoding and copying a full screen can take most of a second. One thread does both, so the UI
     // stays free, files get distinct names and the newest copy is the one left on the clipboard.
     private static readonly Lazy<DispatcherThread> Worker = new(() => new DispatcherThread("Save and copy"));
+    private static DeskflowClipboard? _deskflow;
+
+    internal static void Start() => Worker.Value.Wait(() =>
+    {
+        _deskflow = DeskflowClipboard.Listen();
+    });
 
     /// <summary>Finishes pending saves and copies. Call once, when the app exits.</summary>
     internal static void Shutdown()
     {
-        if (Worker.IsValueCreated) Worker.Value.Dispose();
+        if (!Worker.IsValueCreated) return;
+        Worker.Value.Wait(() => _deskflow?.Dispose());
+        Worker.Value.Dispose();
     }
 
     /// <summary>Starts saving and returns at once. The result is false if the file could not be written.</summary>

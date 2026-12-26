@@ -88,6 +88,7 @@ The script runs the capture model tests, builds both architectures, verifies the
 - Optional auto-copy to clipboard (writes both DIB and lossless PNG streams so pasted screenshots stay crisp everywhere).
 - In Settings, enable **Hide Quick Access preview after paste (Ctrl+V)** to dismiss only the preview for the image still on the clipboard. The shortcut triggers dismissal even if the target app rejects the paste. Menu pastes leave previews open.
 - **Sharing a keyboard through [Deskflow](https://github.com/deskflow/deskflow)?** Turn on **Leave the shortcut to the other computer while Deskflow controls it** in Settings, so the same keys can take a screenshot there. This needs Deskflow's background service on this PC.
+- **Pasting Mac images on Windows** — CleanSnap recognizes the [bitmap format sent by Deskflow 1.27](https://github.com/deskflow/deskflow/issues/10368) that some apps cannot paste. For image-only copies marked by Deskflow, it keeps the original bitmap and adds a Windows-compatible version on the clipboard. It skips mixed copies such as images with text or files. If large images never arrive, check the [server's clipboard size limit](https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md#server).
 - Single-instance system tray app with **Recent Captures** history and a **Start with Windows** toggle.
 
 ---
@@ -153,7 +154,9 @@ This builds the checkout into `%LOCALAPPDATA%\CleanSnap\builds` and starts the n
 
 ### Capture checks
 
-Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, padding, and Deskflow checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and handing over to an update, clicks a preview card (windows appear briefly) and encodes and reopens a short synthetic video.
+Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, padding, and Deskflow checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels, Deskflow images, window capture and handing over to an update, clicks a preview card (windows appear briefly) and encodes and reopens a short synthetic video.
+
+Append `-- --window` to check capture of a covered test window on an interactive Windows desktop, or `-- --deskflow` to check Mac bitmap handling in memory without changing the clipboard.
 
 ### Publish a self-contained single-file executable
 ```powershell
@@ -175,6 +178,7 @@ CleanSnap/
 │   └── CaptureResult.cs              # Virtual desktop snapshot & cropped capture models
 ├── Services/
 │   ├── Deskflow.cs                   # Tells when Deskflow has moved the keyboard elsewhere
+│   ├── DeskflowClipboard.cs          # Makes Deskflow's Mac bitmaps pasteable on Windows
 │   ├── DispatcherThread.cs           # Own threads for the keyboard hook and for saving and copying
 │   ├── GlobalHotkeyHook.cs           # WH_KEYBOARD_LL hook with Win-key mask & recorder
 │   ├── NativeMethods.cs              # Win32 P/Invoke declarations

@@ -46,6 +46,7 @@ public partial class App : System.Windows.Application
         _settings = AppSettings.Load();
         _settings.EnsureSaveFolder();
         _overlayManager = new OverlayManager();
+        ScreenshotStorageService.Start();
 
         _hotkeyHook = new GlobalHotkeyHook();
         _hotkeyHook.Configure(_settings);
