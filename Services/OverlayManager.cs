@@ -42,7 +42,8 @@ public sealed class OverlayManager
         }
 
         var overlay = new QuickAccessOverlayWindow(capture, settings, initialToast);
-        overlay.PinRequested += (ov, dropPos) => PinCapture(ov.Capture, settings, dropPos);
+        overlay.ZoomRequested += ov => ZoomFromCard(ov, settings);
+        overlay.PinRequested += (ov, dropPos) => PinFromCard(ov, settings, dropPos);
         overlay.Dismissed += ov =>
         {
             if (_overlays.Remove(ov))
@@ -62,9 +63,39 @@ public sealed class OverlayManager
         ReflowOverlays(settings, animate: true);
     }
 
-    public void PinCapture(CaptureResult capture, AppSettings settings, System.Windows.Point? locationDip = null)
+    public void PinCapture(CaptureResult capture, AppSettings settings) =>
+        ShowPinned(new PinnedWindow(capture, settings));
+
+    private PinnedWindow? FindPinned(CaptureResult capture) =>
+        _pinnedWindows.FirstOrDefault(pin => ReferenceEquals(pin.Capture, capture));
+
+    /// <summary>Opens the screenshot large, growing out of its card. The card stays docked.</summary>
+    private void ZoomFromCard(QuickAccessOverlayWindow card, AppSettings settings)
     {
-        var pinned = new PinnedWindow(capture, settings, locationDip);
+        if (FindPinned(card.Capture) is { } open)
+            open.Activate();
+        else
+            ShowPinned(new PinnedWindow(card.Capture, settings, growFrom: card.ThumbnailBounds, enlarge: true));
+    }
+
+    /// <summary>Pins the card's screenshot. A double-click has already zoomed it, so that window becomes the pin.</summary>
+    private void PinFromCard(QuickAccessOverlayWindow card, AppSettings settings, System.Windows.Point? dropLocation)
+    {
+        var open = FindPinned(card.Capture);
+        if (dropLocation is null && open is not null)
+        {
+            open.Activate();
+            return;
+        }
+
+        open?.Close();
+        ShowPinned(dropLocation is null
+            ? new PinnedWindow(card.Capture, settings, growFrom: card.ThumbnailBounds)
+            : new PinnedWindow(card.Capture, settings, dropLocation));
+    }
+
+    private void ShowPinned(PinnedWindow pinned)
+    {
         pinned.Closed += (_, _) => _pinnedWindows.Remove(pinned);
         _pinnedWindows.Add(pinned);
         pinned.Show();

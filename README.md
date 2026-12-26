@@ -36,6 +36,7 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 
 ### Quick Access Overlay
 - **Pick any corner** — dock previews in **Bottom-Left**, **Bottom-Right**, **Top-Left**, or **Top-Right** from Settings or the system tray menu, stacking up to 4 recent captures cleanly.
+- **Click to zoom** — click a preview and the screenshot grows into a large, zoomable window. The card stays in its corner, and `Esc` closes the zoomed view.
 - **Swipe to dismiss** — click-and-flick toward the screen edge (or two-finger horizontal swipe on a trackpad) to whoosh a preview away while keeping the saved file.
 - **Drag to pin anywhere** — drag a preview card inward onto your desktop and drop it anywhere to turn it into an always-on-top zoomable floating window (or double-click to pin immediately).
 - **Hover for actions** — the card is just your screenshot until you mouse over it, then it dims and shows **Copy** (closes the card; `Alt + click` keeps it) and **Save**, plus corner icons to dismiss, pin, show in Explorer, or delete the file.
@@ -68,6 +69,7 @@ Instant `Win + Shift + S` region capture with crosshair guidelines & an 8× magn
 | **Region Capture** | Precision cursor nudge (1px / 10px) | `Arrow keys` / `Shift + Arrow keys` |
 | **Region Capture** | Copy `#RRGGBB` hex color under cursor | `C` |
 | **Region Capture** | Cancel capture | `Esc` or `Right-click` |
+| **Quick Access Card** | Zoom the screenshot | `Click` (`Esc` to close) |
 | **Quick Access Card** | Pin to screen at drop location | Drag card inward onto screen (or `Double-click`) |
 | **Quick Access Card** | Dismiss preview (keeps file) | Swipe toward screen edge (or click `✕`) |
 | **Quick Access Card** | Drop file into Slack / Discord / browser | `Ctrl + Drag` the card |
@@ -110,7 +112,7 @@ Run the compiled app:
 
 ### Capture checks
 
-Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, and padding checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and encodes and reopens a short synthetic video.
+Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, and padding checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels, clicks a preview card (windows appear briefly) and encodes and reopens a short synthetic video.
 
 ### Publish a self-contained single-file executable
 ```powershell
