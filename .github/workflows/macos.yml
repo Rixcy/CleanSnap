@@ -1,0 +1,22 @@
+name: Mac app
+on:
+  pull_request:
+    paths:
+      - 'macOS/**'
+      - 'Assets/CleanSnap.png'
+      - '.github/workflows/macos.yml'
+      - '.github/workflows/release.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'macOS/**'
+      - 'Assets/CleanSnap.png'
+      - '.github/workflows/macos.yml'
+permissions:
+  contents: read
+jobs:
+  test-package:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash macOS/build.sh
