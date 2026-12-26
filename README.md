@@ -1,6 +1,11 @@
 <div align="center">
 
-![CleanSnap — Fast, native CleanShot-style screenshots for Windows](docs/images/banner.jpg)
+<a href="https://cleansnap.rickbooth.me/">
+  <picture>
+    <source media="(max-width: 720px)" srcset="docs/images/banner-narrow.png">
+    <img src="docs/images/banner.png" alt="Try CleanSnap in your browser: “Go on, screenshot this.”">
+  </picture>
+</a>
 
 <br/>
 
@@ -20,7 +25,10 @@ Instant `Win + Shift + S` (Windows) or `Control + Option + S` (Mac) region captu
 
 ---
 
-![CleanSnap Features — Capture & Align, Quick Access, Drag to Pin & Zoom](docs/images/features.jpg)
+<picture>
+  <source media="(max-width: 720px)" srcset="docs/images/features-narrow.png">
+  <img src="docs/images/features.png" alt="A sheep selected with CleanSnap, shown in Quick Access with Copy and Save, then pinned at 200% zoom.">
+</picture>
 
 ## macOS
 
