@@ -24,7 +24,9 @@ for arch in arm64 x86_64; do
 done
 binary="$contents/MacOS/CleanSnap"
 xcrun lipo -create "$work/arm64" "$work/x86_64" -output "$binary"
-xcrun lipo "$binary" -verify_arch arm64 x86_64
+# Xcode 27.3 treats a second architecture as another input file.
+xcrun lipo "$binary" -verify_arch arm64
+xcrun lipo "$binary" -verify_arch x86_64
 
 cp macOS/Info.plist "$contents/"
 for key in CFBundleVersion CFBundleShortVersionString; do
@@ -37,7 +39,7 @@ for size in 16 32 128 256 512; do
     sips -z "$double" "$double" Assets/CleanSnap.png --out "$icons/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$icons" -o "$contents/Resources/CleanSnap.icns"
-cp LICENSE "$contents/Resources/"
+cp LICENSE Assets/SettingsHeader.png "$contents/Resources/"
 codesign --force --sign - "$app"
 codesign --verify --strict --all-architectures "$app"
 archive="CleanSnap-$version-macos-universal.zip"

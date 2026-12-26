@@ -23,6 +23,8 @@
     <InternalsVisibleTo Include="CaptureTests" />
     <Compile Remove="Tests\**\*.cs" />
     <Resource Include="Assets\CleanSnap.ico" />
+    <Resource Include="Assets\CleanSnap.png" />
+    <Resource Include="Assets\SettingsHeader.png" />
   </ItemGroup>
 
 </Project>

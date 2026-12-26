@@ -103,6 +103,9 @@ final class SetupModel: ObservableObject {
 }
 
 private extension Color {
+    static let ink = Color(rgb: 0x0b1120)
+    static let snap = Color(rgb: 0x38bdf8)
+
     init(rgb: Int) {
         self.init(red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255)
     }
@@ -112,10 +115,11 @@ private struct SetupButton: ButtonStyle {
     var primary = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 13, weight: primary ? .semibold : .regular))
-            .frame(minWidth: primary ? 90 : 0, minHeight: 16)
+            .foregroundStyle(primary ? Color.ink : .white)
+            .frame(minWidth: primary ? 76 : 0, minHeight: 17)
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Color(rgb: primary ? 0x0369a1 : 0x1e293b), in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color(rgb: primary ? 0x38bdf8 : 0x334155)))
+            .background(primary ? Color.snap : Color(rgb: 0x1e293b), in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(primary ? Color.snap : Color(rgb: 0x334155)))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -124,8 +128,7 @@ private struct SetupButton: ButtonStyle {
 struct SetupView: View {
     @ObservedObject var model: SetupModel
     let firstRun: Bool
-    private let steps = ["1. Capture", "2. Save Folder", "3. Quick Access"]
-    private let accent = Color(rgb: 0x38bdf8)
+    private let steps = ["Capture", "Save folder", "Quick Access"]
 
     private func hint(_ text: String) -> some View {
         Text(text).font(.system(size: 12.5)).lineSpacing(3)
@@ -134,23 +137,25 @@ struct SetupView: View {
 
     private var capture: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Choose your capture shortcut").font(.system(size: 16, weight: .semibold))
-            hint("Press this shortcut or choose Capture Region from the CleanSnap menu bar icon. Then drag to select an area.")
+            Text("Screenshot shortcut").font(.system(size: 16, weight: .semibold))
+            hint("Press the shortcut or choose Capture Region from the CleanSnap menu bar icon. Then drag to select an area.")
             HStack(spacing: 6) {
                 Text(model.recording ? "Press shortcut…" : model.draft.shortcut.label)
-                    .font(.system(size: 18, weight: .bold)).foregroundStyle(accent).minimumScaleFactor(0.7)
+                    .font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.snap)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button(model.recording ? "Cancel" : "Change…") {
                     if model.recording { model.stopRecording() } else { model.record() }
                 }
                 Button("Default") { model.stopRecording(); model.draft.shortcut = Shortcut(); model.message = "" }
             }
-            .padding(14).background(Color(rgb: 0x1e293b), in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(rgb: 0x334155)))
+            .padding(12).background(Color.ink, in: RoundedRectangle(cornerRadius: 8))
             .padding(.vertical, 13)
-            Text(model.allowed ? "Screen capture allowed" : "Allow screen capture").font(.system(size: 16, weight: .semibold))
+            Label(model.allowed ? "Screen capture allowed" : "Allow screen capture",
+                  systemImage: model.allowed ? "checkmark.circle.fill" : "lock")
+                .font(.system(size: 15, weight: .semibold))
             if !model.allowed {
-                hint("macOS needs your permission before CleanSnap can take screenshots. Turn on Screen Recording for CleanSnap in System Settings. Your captures stay on this Mac.")
+                hint("Turn on Screen Recording for CleanSnap in System Settings to take screenshots. Your captures stay on this Mac.")
                 Button(model.message.isEmpty ? "Open System Settings…" : "Retry access") { model.requestAccess() }
                     .padding(.top, 8)
             } else {
@@ -161,8 +166,9 @@ struct SetupView: View {
 
     private var storage: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Save your screenshots").font(.system(size: 16, weight: .semibold))
+            Text("Screenshots folder").font(.system(size: 16, weight: .semibold))
             HStack {
+                Image(systemName: "folder").foregroundStyle(Color.snap)
                 Text(model.draft.folder.path).lineLimit(2).truncationMode(.middle)
                 Spacer()
                 Button("Choose…") {
@@ -174,23 +180,25 @@ struct SetupView: View {
                     if panel.runModal() == .OK, let folder = panel.url { model.draft.folder = folder }
                 }
             }
+            .padding(12).background(Color.ink, in: RoundedRectangle(cornerRadius: 8))
             Toggle("Save each capture to this folder", isOn: $model.draft.autoSave)
             Toggle("Copy each capture to the clipboard", isOn: $model.draft.autoCopy)
             Picker("File format", selection: $model.draft.jpeg) {
                 Text("PNG").tag(false)
                 Text("JPEG").tag(true)
-            }.pickerStyle(.segmented)
+            }.pickerStyle(.segmented).tint(Color(rgb: 0x0369a1))
         }
     }
 
     private var previews: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Choose a preview corner").font(.system(size: 16, weight: .semibold))
-            hint("Swipe toward the edge to dismiss. Drag inward into another app. Command-drag to pin.")
+            Text("Preview corner").font(.system(size: 16, weight: .semibold))
+            hint("Swipe to the edge to dismiss. Drag into another app or Command-drag to pin.")
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
                 ForEach(Corner.allCases, id: \.self) { corner in
                     Button { model.draft.corner = corner } label: { Text(corner.rawValue).frame(maxWidth: .infinity) }
                         .buttonStyle(SetupButton(primary: model.draft.corner == corner))
+                        .accessibilityAddTraits(model.draft.corner == corner ? .isSelected : [])
                 }
             }
             Picker("Dismiss previews", selection: $model.draft.timeout) {
@@ -203,37 +211,37 @@ struct SetupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 14) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 46, height: 46)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(firstRun ? "Welcome to CleanSnap" : "CleanSnap Settings").font(.system(size: 22, weight: .bold))
-                    hint("Set up your shortcut, save folder and preview corner.")
-                }
-            }.padding(.bottom, 16)
+            if let header = Bundle.main.image(forResource: "SettingsHeader") {
+                Image(nsImage: header).resizable().scaledToFit().accessibilityHidden(true)
+            }
             HStack(spacing: 8) {
                 ForEach(steps.indices, id: \.self) { i in
-                    Text(steps[i]).font(.system(size: 12, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 30)
-                        .background(Color(rgb: model.page == i ? 0x0369a1 : 0x1e293b), in: RoundedRectangle(cornerRadius: 6))
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(model.page == i ? accent : Color(rgb: 0x334155)))
+                    if i > 0 { Rectangle().fill(Color(rgb: 0x334155)).frame(height: 1) }
+                    Text("\(i + 1)").font(.system(size: 12, weight: .bold)).frame(width: 22, height: 22)
+                        .foregroundStyle(model.page == i ? Color.ink : Color(rgb: 0xa6b5c9))
+                        .background(model.page == i ? Color.snap : Color(rgb: 0x1e293b), in: Circle())
+                    Text(steps[i]).font(.system(size: 13, weight: .semibold)).fixedSize()
+                        .foregroundStyle(model.page == i ? .white : Color(rgb: 0xa6b5c9))
+                        .accessibilityAddTraits(model.page == i ? .isSelected : [])
                 }
-            }.padding(.bottom, 18)
+            }.padding(.horizontal, 24).padding(.vertical, 16)
             VStack(alignment: .leading, spacing: 12) {
                 if model.page == 0 { capture } else if model.page == 1 { storage } else { previews }
                 if !model.message.isEmpty { Text(model.message).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
             }
-            .padding(19).frame(maxWidth: .infinity, minHeight: 304, alignment: .topLeading)
-            .background(Color(rgb: 0x111827), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(rgb: 0x1f2937)))
+            .padding(19).frame(maxWidth: .infinity, minHeight: 264, alignment: .topLeading)
+            .background(Color(rgb: 0x111827), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(rgb: 0x263348)))
+            .padding(.horizontal, 18)
             HStack {
                 if firstRun { Button("Use Defaults") { model.advance(defaults: true) } }
                 Spacer()
                 if model.page > 0 { Button("Back") { model.page -= 1 } }
                 Button(model.page == 2 ? "Save" : "Next →") { model.advance() }.buttonStyle(SetupButton(primary: true))
-            }.padding(.top, 18)
+            }.padding(18)
         }
-        .buttonStyle(SetupButton()).foregroundStyle(.white).preferredColorScheme(.dark)
-        .padding(.horizontal, 26).padding(.top, 22).padding(.bottom, 24)
-        .frame(width: 560).background(Color(rgb: 0x0b1120))
+        .buttonStyle(SetupButton()).foregroundStyle(.white).tint(.snap).preferredColorScheme(.dark)
+        .frame(width: 560).fixedSize(horizontal: false, vertical: true).background(Color.ink)
         .onDisappear { model.stopRecording() }
     }
 }
