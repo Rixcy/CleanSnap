@@ -153,7 +153,7 @@ private final class RegionView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         NSGraphicsContext.current?.imageInterpolation = .none
-        bitmap.draw(in: bounds, from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
+        bitmap.draw(in: bounds, from: CGRect(origin: .zero, size: bitmap.size), operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
         let r = selection.rect
         let mask = NSBezierPath(rect: bounds)
         mask.append(NSBezierPath(rect: r))
@@ -187,7 +187,7 @@ private final class RegionView: NSView {
         NSBezierPath(rect: loupe).addClip()
         let zoom = CGRect(x: loupe.midX - (sample.x + 0.5) * 8, y: loupe.midY - (sample.y + 0.5) * 8,
                           width: selection.pixels.width * 8, height: selection.pixels.height * 8)
-        bitmap.draw(in: zoom, from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
+        bitmap.draw(in: zoom, from: CGRect(origin: .zero, size: bitmap.size), operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
         NSGraphicsContext.restoreGraphicsState()
         NSColor.systemCyan.setStroke()
         NSBezierPath(rect: loupe.insetBy(dx: 56, dy: 56)).stroke()

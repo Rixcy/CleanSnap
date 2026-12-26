@@ -1,0 +1,277 @@
+import AppKit
+
+@MainActor
+final class Capture: NSObject {
+    let image: NSImage
+    let label: String
+    private let bitmap: NSBitmapImageRep
+    private let jpeg: Bool
+    private(set) var file: URL?
+
+    init(_ cg: CGImage, jpeg: Bool) {
+        self.jpeg = jpeg
+        image = NSImage(cgImage: cg, size: CGSize(width: cg.width, height: cg.height))
+        bitmap = NSBitmapImageRep(cgImage: cg)
+        label = "\(Date().formatted(date: .omitted, time: .standard))  ·  \(cg.width) × \(cg.height)"
+    }
+
+    func copyImage() {
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.writeObjects([image])
+    }
+
+    func save(to folder: URL) throws -> URL {
+        if let file, FileManager.default.fileExists(atPath: file.path) { return file }
+        guard let data = bitmap.representation(using: jpeg ? .jpeg : .png, properties: [.compressionFactor: 0.92])
+        else { throw CocoaError(.fileWriteUnknown) }
+        let url = try Storage.save(data, folder: folder, jpeg: jpeg)
+        file = url
+        return url
+    }
+}
+
+@MainActor
+final class Previews: NSObject {
+    private var cards: [KeyPanel] = []
+    private var pins: [KeyPanel] = []
+    private(set) var recent: [Capture] = []
+    var settings = Settings() { didSet { arrange() } }
+
+    func add(_ image: CGImage) {
+        let capture = Capture(image, jpeg: settings.jpeg)
+        recent.insert(capture, at: 0)
+        recent = Array(recent.prefix(10))
+        if settings.autoCopy { capture.copyImage() }
+        let panel = makePanel(size: fit(image: capture.image, inside: CGSize(width: 210, height: 130)))
+        let card = Card(frame: CGRect(origin: .zero, size: panel.frame.size))
+        card.image = capture.image
+        card.imageScaling = .scaleProportionallyUpOrDown
+        card.toolTip = "Click to copy • Drag to pin • ⌘-drag to share • Right-click for more"
+        card.wantsLayer = true
+        card.layer?.cornerRadius = 8
+        card.layer?.masksToBounds = true
+        card.layer?.borderWidth = 1
+        card.layer?.borderColor = NSColor.white.withAlphaComponent(0.55).cgColor
+        card.menu = actions(for: capture, preview: true)
+        card.corner = { [weak self] in self?.settings.corner ?? .bottomLeft }
+        card.file = { [weak self] in self?.file(for: capture) }
+        card.pin = { [weak self] point in self?.pin(capture, at: point) }
+        card.dismiss = { [weak self] in self?.dismiss(capture) }
+        card.copyCapture = { capture.copyImage() }
+        panel.contentView = card
+        cards.insert(panel, at: 0)
+        if cards.count > 4 { cards.removeLast().orderOut(nil) }
+        arrange()
+        panel.orderFrontRegardless()
+        if settings.timeout > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(settings.timeout)) { [weak card] in
+                card?.dismiss()
+            }
+        }
+        if settings.autoSave { _ = file(for: capture) }
+    }
+
+    private func makePanel(size: CGSize) -> KeyPanel {
+        let panel = KeyPanel(contentRect: CGRect(origin: .zero, size: size),
+                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .floating
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        return panel
+    }
+
+    private func fit(image: NSImage, inside size: CGSize) -> CGSize {
+        let factor = min(size.width / image.size.width, size.height / image.size.height)
+        return CGSize(width: max(44, image.size.width * factor), height: max(44, image.size.height * factor))
+    }
+
+    func arrange() {
+        guard let area = NSScreen.main?.visibleFrame else { return }
+        let corner = settings.corner
+        var offset: CGFloat = 12
+        for card in cards {
+            let size = card.frame.size
+            let x = corner.left ? area.minX + 12 : area.maxX - size.width - 12
+            let y = corner.top ? area.maxY - offset - size.height : area.minY + offset
+            card.setFrameOrigin(CGPoint(x: x, y: y))
+            offset += size.height + 6
+        }
+    }
+
+    private func file(for capture: Capture) -> URL? {
+        do { return try capture.save(to: settings.folder) }
+        catch { NSAlert(error: error).runModal(); return nil }
+    }
+
+    func actions(for capture: Capture, preview: Bool = false) -> NSMenu {
+        let menu = NSMenu()
+        func item(_ label: String, _ selector: Selector) {
+            let action = menu.addItem(withTitle: label, action: selector, keyEquivalent: "")
+            action.target = self
+            action.representedObject = capture
+        }
+        item("Copy Image", #selector(copyItem))
+        item("Save", #selector(saveItem))
+        item("Show in Finder", #selector(revealItem))
+        item("Pin to Screen", #selector(pinItem))
+        if preview { item("Dismiss", #selector(dismissItem)) }
+        return menu
+    }
+
+    @objc private func copyItem(_ item: NSMenuItem) { (item.representedObject as? Capture)?.copyImage() }
+    @objc private func saveItem(_ item: NSMenuItem) {
+        if let capture = item.representedObject as? Capture { _ = file(for: capture) }
+    }
+    @objc private func revealItem(_ item: NSMenuItem) {
+        if let capture = item.representedObject as? Capture, let url = file(for: capture) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
+    }
+    @objc private func pinItem(_ item: NSMenuItem) {
+        if let capture = item.representedObject as? Capture { pin(capture, at: NSEvent.mouseLocation) }
+    }
+    @objc private func dismissItem(_ item: NSMenuItem) {
+        if let capture = item.representedObject as? Capture { dismiss(capture) }
+    }
+
+    private func dismiss(_ capture: Capture) {
+        cards.removeAll { panel in
+            guard (panel.contentView as? Card)?.image === capture.image else { return false }
+            panel.orderOut(nil)
+            return true
+        }
+        arrange()
+    }
+
+    @objc func dismissAll() {
+        cards.forEach { $0.orderOut(nil) }
+        cards.removeAll()
+    }
+
+    @objc func closePins() {
+        pins.forEach { $0.orderOut(nil) }
+        pins.removeAll()
+    }
+
+    private func pin(_ capture: Capture, at point: CGPoint) {
+        guard let area = (NSScreen.screens.first { $0.frame.contains(point) } ?? NSScreen.main)?.visibleFrame else { return }
+        dismiss(capture)
+        let image = capture.image
+        let size = fit(image: image, inside: CGSize(width: min(image.size.width, area.width * 0.65),
+                                                   height: min(image.size.height, area.height * 0.65)))
+        let panel = makePanel(size: size)
+        let pin = Pin(frame: CGRect(origin: .zero, size: size))
+        pin.image = image
+        pin.closePin = { [weak panel, weak self] in
+            panel?.orderOut(nil)
+            self?.pins.removeAll { $0 === panel }
+        }
+        pin.toolTip = "Scroll to zoom • Drag to move • Option-drag to pan • Shift-scroll for opacity • Esc to close"
+        panel.contentView = pin
+        panel.setFrameOrigin(CGPoint(x: min(area.maxX - size.width, max(area.minX, point.x - size.width / 2)),
+                                     y: min(area.maxY - size.height, max(area.minY, point.y - size.height / 2))))
+        pins.append(panel)
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(pin)
+    }
+}
+
+private final class Card: NSImageView, NSDraggingSource {
+    var corner: () -> Corner = { .bottomLeft }
+    var file: () -> URL? = { nil }
+    var dismiss: () -> Void = {}
+    var pin: (CGPoint) -> Void = { _ in }
+    var copyCapture: () -> Void = {}
+    private var start = CGPoint.zero
+    private var origin = CGPoint.zero
+    private var swipe: CGFloat = 0
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        start = NSEvent.mouseLocation
+        origin = window?.frame.origin ?? .zero
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        if event.modifierFlags.contains(.command), let url = file(), let image {
+            let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+            item.setDraggingFrame(bounds, contents: image)
+            window?.setFrameOrigin(origin)
+            beginDraggingSession(with: [item], event: event, source: self)
+            return
+        }
+        let p = NSEvent.mouseLocation
+        window?.setFrameOrigin(CGPoint(x: origin.x + p.x - start.x, y: origin.y + p.y - start.y))
+    }
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+
+    override func mouseUp(with event: NSEvent) {
+        let p = NSEvent.mouseLocation
+        let dx = p.x - start.x
+        if corner().dismisses(dx) { dismiss() }
+        else if hypot(dx, p.y - start.y) > 6 { pin(p) }
+        else { copyCapture(); dismiss() }
+    }
+    override func scrollWheel(with event: NSEvent) {
+        if event.phase.contains(.began) { swipe = 0 }
+        swipe += event.scrollingDeltaX
+        if corner().dismisses(swipe) { dismiss() }
+    }
+}
+
+private final class Pin: NSView {
+    var image: NSImage?
+    var closePin: () -> Void = {}
+    private var zoom: CGFloat = 1
+    private var offset = CGPoint.zero
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let image else { return }
+        let scale = min(bounds.width / image.size.width, bounds.height / image.size.height) * zoom
+        let w = image.size.width * scale, h = image.size.height * scale
+        let dx = abs(w - bounds.width) / 2, dy = abs(h - bounds.height) / 2
+        offset.x = max(-dx, min(dx, offset.x))
+        offset.y = max(-dy, min(dy, offset.y))
+        NSColor.windowBackgroundColor.setFill()
+        bounds.fill()
+        NSGraphicsContext.current?.imageInterpolation = scale > 2 ? .none : .high
+        image.draw(in: CGRect(x: bounds.midX + offset.x - w / 2, y: bounds.midY + offset.y - h / 2,
+                              width: w, height: h))
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeKey()
+        window?.makeFirstResponder(self)
+        if event.clickCount == 2 { zoom = zoom == 1 ? 2 : 1; offset = .zero; needsDisplay = true }
+        else if !event.modifierFlags.contains(.option) { window?.performDrag(with: event) }
+    }
+    override func mouseDragged(with event: NSEvent) {
+        offset.x += event.deltaX
+        offset.y -= event.deltaY
+        needsDisplay = true
+    }
+    override func scrollWheel(with event: NSEvent) {
+        let delta = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.01 : 0.1)
+        if event.modifierFlags.contains(.shift), let window {
+            window.alphaValue = max(0.2, min(1, window.alphaValue + delta))
+        } else {
+            zoom = min(8, max(0.2, zoom * exp(delta)))
+            needsDisplay = true
+        }
+    }
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { closePin() } else { super.keyDown(with: event) }
+    }
+    override func rightMouseDown(with event: NSEvent) {
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Close Pin", action: #selector(closeFromMenu), keyEquivalent: "").target = self
+        NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
+    @objc private func closeFromMenu() { closePin() }
+}
