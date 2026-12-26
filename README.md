@@ -36,7 +36,7 @@ CleanSnap runs in the menu bar on macOS 14 or later. One universal app supports 
 | Select an area on one display | Control + Option + S or **Capture Region** in the menu bar, then drag. Choose **Change** if the shortcut is taken. |
 | Adjust selection | Shift for a square, Space to reposition while dragging, arrows for one pixel or Shift + arrows for ten. Return sets the first corner and Return again captures. |
 | Sample a color or cancel | C copies the hex color. Escape or right-click cancels. |
-| Use a preview | Click to copy, swipe toward the edge to dismiss, drag inward to pin or Command-drag into another app. Right-click to save or reveal in Finder. |
+| Use a preview | Click to copy, swipe toward the edge to dismiss, drag inward into another app or Command-drag to pin. Right-click to save or reveal in Finder. |
 | Use a pin | Drag to move, scroll to zoom, Option-drag to pan and Shift-scroll to change opacity. Double-click toggles zoom. Escape or right-click closes the pin. |
 
 **Recent Captures** holds the last ten images for this session. Dismissing a preview keeps its file. Saving, revealing or dragging an unsaved capture creates a file in the selected folder. Set a dismissal timer in Quick Access if desired. The Mac app does not monitor paste shortcuts.
@@ -70,9 +70,9 @@ The script runs the capture model tests, builds both architectures, verifies the
 ### Quick Access Overlay
 - **Pick any corner** — dock previews in **Bottom-Left**, **Bottom-Right**, **Top-Left**, or **Top-Right** from Settings or the system tray menu, stacking up to 4 recent captures cleanly.
 - **Swipe to dismiss** — click-and-flick toward the screen edge (or two-finger horizontal swipe on a trackpad) to whoosh a preview away while keeping the saved file.
-- **Drag to pin anywhere** — drag a preview card inward onto your desktop and drop it anywhere to turn it into an always-on-top zoomable floating window (or double-click to pin immediately).
+- **Drag straight into apps** — drag a preview card inward to drop the screenshot directly into browsers, Slack, Discord, or Explorer (dismisses the card when accepted).
 - **Hover for actions** — the card is just your screenshot until you mouse over it, then it dims and shows **Copy** (closes the card; `Alt + click` keeps it) and **Save**, plus corner icons to dismiss, pin, show in Explorer, or delete the file.
-- **Drag straight into apps** — `Ctrl + Drag` the preview to drop the PNG/JPEG directly into Slack, Discord, browsers, or Explorer.
+- **Pin anywhere** — click the pin icon, double-click the card, or `Ctrl + Drag` it onto your desktop to turn it into an always-on-top zoomable floating window.
 - **CleanShot-style right-click menu** — Copy Image, Copy File, Copy File Path, Pin to Screen, Save As, Open in Default Viewer, Show in Explorer, Delete File & Dismiss, Dismiss.
 
 ### Zoomable Pinned Floating Windows
@@ -102,9 +102,9 @@ The script runs the capture model tests, builds both architectures, verifies the
 | **Region Capture** | Precision cursor nudge (1px / 10px) | `Arrow keys` / `Shift + Arrow keys` |
 | **Region Capture** | Copy `#RRGGBB` hex color under cursor | `C` |
 | **Region Capture** | Cancel capture | `Esc` or `Right-click` |
-| **Quick Access Card** | Pin to screen at drop location | Drag card inward onto screen (or `Double-click`) |
+| **Quick Access Card** | Drop image into Slack / Discord / browser / Explorer | Drag card inward into target app |
 | **Quick Access Card** | Dismiss preview (keeps file) | Swipe toward screen edge (or click `✕`) |
-| **Quick Access Card** | Drop file into Slack / Discord / browser | `Ctrl + Drag` the card |
+| **Quick Access Card** | Pin to screen at drop location | `Ctrl + Drag` inward (or `Double-click` / pin button) |
 | **Quick Access Card** | Full actions menu | `Right-click` |
 | **Pinned Window** | Zoom window / zoom inside frame | `Mouse wheel` / `Ctrl + Mouse wheel` |
 | **Pinned Window** | Adjust transparency (20%–100%) | `Shift + Mouse wheel` |
