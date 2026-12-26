@@ -1,0 +1,60 @@
+using System.Drawing;
+using CleanSnap.Models;
+
+var shot = new CaptureShortcut(0x34, false, true, false, true);
+var record = new CaptureShortcut(0x35, true, false, false, true);
+var keys = new CaptureKeys { Screenshot = shot };
+Check(shot.ScreenshotError == null && record.ScreenshotError != null, "reserve only the recording chord");
+Check(!keys.TryPress(record with { Alt = true }) && !keys.TryPress(record with { Win = false }),
+    "leave other applications' shortcuts alone");
+Check(keys.TryPress(record) && keys.ConsumeHeld(0x35, false) && !keys.TryPress(record),
+    "holding 5 must not stop a new recording");
+Check(keys.TryPress(shot) && keys.ConsumeHeld(0x34, true), "custom screenshot key remains independent");
+Check(keys.ConsumeHeld(0x35, true) && keys.TryPress(record), "release and press again to stop");
+
+var mode = new CaptureSelectionMode();
+mode.PressSpace(false);
+mode.ReleaseSpace();
+Check(mode.PickingWindow, "window mode persists after Space is released");
+mode.PressSpace(false);
+mode.ReleaseSpace();
+Check(!mode.PickingWindow, "return to dragging");
+mode.PressSpace(true);
+mode.PointerMoved();
+Check(mode.Moving, "hold and move");
+mode.ReleaseSpace();
+Check(!mode.PickingWindow && !mode.Moving, "continue resizing a moved region");
+mode.PressSpace(true);
+mode.ReleaseSpace();
+Check(mode.PickingWindow && !mode.Moving, "tap while dragging to switch to window selection");
+
+var desktop = new Rectangle(-1920, -120, 4480, 1560);
+var front = new CaptureTarget(new Rectangle(-100, 0, 400, 350), 1);
+var back = new CaptureTarget(new Rectangle(-2100, -200, 2400, 800), 2);
+CaptureTarget? Hit(int x, int y) => CaptureTarget.WindowAt([front, back], new Point(x, y), desktop);
+Check(Hit(-50, 100) == front, "frontmost overlapping window across displays");
+Check(Hit(-1800, -90) == back with { Bounds = new Rectangle(-1920, -120, 2220, 720) },
+    "clip a partially offscreen window without losing its handle");
+Check(Hit(300, 0) == null && Hit(500, 500) == null, "right edge and empty desktop are not targets");
+
+var layout = new RecordingLayout(new Size(65, 67));
+var pixels = Enumerable.Repeat((byte)170, 65 * 67 * 4).ToArray();
+var padded = layout.Pad(pixels);
+Check(layout.Width == 66 && layout.Height == 68, "round odd dimensions up");
+for (int y = 0; y < layout.Height; y++)
+{
+    for (int x = 0; x < layout.Width; x++)
+    {
+        byte expected = x < 65 && y < 67 ? (byte)170 : (byte)0;
+        if (padded.AsSpan((y * layout.Width + x) * 4, 4).ContainsAnyExcept(expected))
+            throw new Exception($"Incorrect frame padding at {x},{y}.");
+    }
+}
+Check(new RecordingLayout(new Size(4, 5)).Pad(new byte[80]).Length == 64 * 64 * 4,
+    "pad a tiny capture to encoder size");
+Console.WriteLine("Passed shortcut, mode switching, window hit testing and frame padding checks.");
+
+static void Check(bool condition, string message)
+{
+    if (!condition) throw new Exception(message);
+}

@@ -18,6 +18,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="CaptureTests" />
     <Compile Remove="Tests\**\*.cs" />
     <Resource Include="Assets\CleanSnap.ico" />
   </ItemGroup>
