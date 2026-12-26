@@ -50,7 +50,7 @@ const corners = [
     <fieldset class="for-js">
       <legend>Pick a corner</legend>
       <div class="screen">
-        {corners.map(([value, name]) => <input type="radio" name="corner" value={value} aria-label={name} checked={value === 'bottom-left'} />)}
+        {corners.map(([value, name]) => <input type="radio" name="corner" value={value} aria-label={name} checked={value === 'bottom-right'} />)}
       </div>
     </fieldset>
   </div>
@@ -82,14 +82,14 @@ const corners = [
   }
 
   .sheep {
-    left: 58%;
+    left: 30%;
     bottom: 6%;
   }
 
   .chat {
     position: absolute;
     top: 9%;
-    left: 46%;
+    left: max(24px, 100% - 1000px);
     width: 318px;
     transition: box-shadow 0.15s;
   }
@@ -241,10 +241,12 @@ const corners = [
       margin-inline: calc(-1 * var(--gutter));
       border-radius: 0;
     }
+    .sheep {
+      left: 8%;
+    }
     .chat {
       top: 20px;
-      right: 20px;
-      left: auto;
+      left: 20px;
       width: min(290px, calc(100% - 40px));
     }
   }
