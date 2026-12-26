@@ -1,0 +1,18 @@
+---
+interface Props {
+  label?: string;
+}
+const { label = 'Pinned capture' } = Astro.props;
+---
+
+<div class="pin" role="group" aria-label={label} tabindex="0">
+  <div class="view"><div class="sheet"><slot /></div></div>
+  <div class="tools">
+    <button type="button" data-do="out" title="Zoom out" aria-label="Zoom out">−</button>
+    <button type="button" data-do="reset" title="Back to 100%">100%</button>
+    <button type="button" data-do="in" title="Zoom in" aria-label="Zoom in">+</button>
+    <slot name="tools" />
+    <button type="button" data-do="close" title="Close" aria-label="Close pin">✕</button>
+  </div>
+  <span class="status"></span>
+</div>

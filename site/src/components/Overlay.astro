@@ -1,0 +1,33 @@
+---
+import Card from './Card.astro';
+import Frame from './Frame.astro';
+import Loupe from './Loupe.astro';
+import Mark from './Mark.astro';
+import Pin from './Pin.astro';
+---
+
+<section class="layer" aria-label="Your captures">
+  <div class="cards" data-live-cards data-overlay></div>
+</section>
+
+<button class="tray" type="button" data-capture data-tray data-overlay hidden><Mark size={26} />Capture</button>
+
+<div class="overlay" data-capture-overlay data-overlay role="application" aria-label="Capture" tabindex="-1" hidden>
+  <div class="cross"></div>
+  <div class="frame" hidden><Frame /></div>
+  <p class="hint"><span></span><button type="button" data-cancel>Cancel</button></p>
+  <Loupe />
+</div>
+
+<p class="notice" data-notice data-overlay hidden></p>
+<p class="hidden-text" data-status data-overlay role="status"></p>
+
+<template data-card-template><Card /></template>
+<template data-pin-template>
+  <Pin>
+    <Fragment slot="tools">
+      <button type="button" class="push" data-do="carry" title="Drag the file into another app" aria-label="Drag the file into another app">↗</button>
+      <button type="button" data-do="copy">Copy</button>
+    </Fragment>
+  </Pin>
+</template>

@@ -1,0 +1,15 @@
+{
+  "version": "1.0.4",
+  "page": "https://github.com/Rixcy/CleanSnap/releases/tag/v1.0.4",
+  "installer": {
+    "name": "CleanSnap-Setup-1.0.4.exe",
+    "url": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.4/CleanSnap-Setup-1.0.4.exe",
+    "size": 72927873
+  },
+  "portable": {
+    "name": "CleanSnap-1.0.4-win-x64-portable.zip",
+    "url": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.4/CleanSnap-1.0.4-win-x64-portable.zip",
+    "size": 72779147
+  },
+  "checksums": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.4/SHA256SUMS.txt"
+}
