@@ -37,6 +37,7 @@ ExpectPixels(ScreenCaptureService.CropRegion(snapshot, region), pixels[4..16]);
 ExpectPixels(ScreenCaptureService.CropRegion(snapshot, new Int32Rect(2, 0, 1, 1), true), pixels[8..12]);
 ExpectPixels(ScreenCaptureService.CropRegion(snapshot, new Int32Rect(0, 0, 5, 1), true), pixels);
 
+SingleInstanceTests.Run();
 BackgroundWorkTests.Run();
 PreviewClickTests.Run(shotFolder: args.FirstOrDefault());
 await VerifyRecordingAsync();

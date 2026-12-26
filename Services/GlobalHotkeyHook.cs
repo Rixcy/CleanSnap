@@ -16,6 +16,8 @@ public sealed class GlobalHotkeyHook : IDisposable
     private IntPtr _hookId = IntPtr.Zero;
     private bool _disposed;
     private readonly CaptureKeys _keys = new();
+    private bool _shareWithDeskflow;
+    private int _keyLeftToDeskflow;
 
     // Track modifiers directly from LL hook events (faster & more reliable than GetAsyncKeyState alone)
     private bool _lWinDown, _rWinDown;
@@ -45,6 +47,7 @@ public sealed class GlobalHotkeyHook : IDisposable
     {
         _keys.Screenshot = new CaptureShortcut(settings.HotkeyVirtualKey, settings.HotkeyWin,
             settings.HotkeyCtrl, settings.HotkeyAlt, settings.HotkeyShift);
+        _shareWithDeskflow = settings.ShareHotkeyWithDeskflow;
     }
 
     public bool Install()
@@ -66,16 +69,29 @@ public sealed class GlobalHotkeyHook : IDisposable
             int msg = wParam.ToInt32();
             var kb = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
 
-            // Ignore synthetic/injected events (such as our own mask key)
-            if ((kb.flags & NativeMethods.LLKHF_INJECTED) == 0)
-            {
-                int vk = (int)kb.vkCode;
-                bool isKeyDown = msg == NativeMethods.WM_KEYDOWN || msg == NativeMethods.WM_SYSKEYDOWN;
-                bool isKeyUp = msg == NativeMethods.WM_KEYUP || msg == NativeMethods.WM_SYSKEYUP;
+            int vk = (int)kb.vkCode;
+            bool isKeyDown = msg == NativeMethods.WM_KEYDOWN || msg == NativeMethods.WM_SYSKEYDOWN;
+            bool isKeyUp = msg == NativeMethods.WM_KEYUP || msg == NativeMethods.WM_SYSKEYUP;
 
+            // Ignore injected events (such as our own mask key), except a paste sent by a key remapper.
+            // The remapped keys, such as Alt, can still be held while it sends Ctrl+V.
+            if ((kb.flags & NativeMethods.LLKHF_INJECTED) != 0)
+            {
+                if (!IsPaused && isKeyDown && vk == 'V' && GetCurrentModifiers() is (false, true, _, _))
+                    PastePressed?.Invoke();
+            }
+            else
+            {
                 UpdateTrackedModifier(vk, isKeyDown, isKeyUp);
 
                 if (_keys.ConsumeHeld(vk, isKeyUp)) return (IntPtr)1;
+
+                // Holding and releasing the shortcut belongs to the computer that got the press
+                if (vk == _keyLeftToDeskflow)
+                {
+                    if (isKeyUp) _keyLeftToDeskflow = 0;
+                    return NativeMethods.CallNextHookEx(_hookId, nCode, wParam, lParam);
+                }
 
                 var recorder = KeyRecorderCallback;
                 if (recorder is not null)
@@ -95,6 +111,12 @@ public sealed class GlobalHotkeyHook : IDisposable
                 {
                     var (win, ctrl, alt, shift) = GetCurrentModifiers();
                     var keys = new CaptureShortcut(vk, win, ctrl, alt, shift);
+                    if (_shareWithDeskflow && keys == _keys.Screenshot && Deskflow.IsControllingAnotherComputer())
+                    {
+                        _keyLeftToDeskflow = vk;
+                        return NativeMethods.CallNextHookEx(_hookId, nCode, wParam, lParam);
+                    }
+
                     if (_keys.TryPress(keys))
                     {
                         if (win) NativeMethods.SendWinMaskKey();

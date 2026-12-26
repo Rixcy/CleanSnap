@@ -9,5 +9,6 @@
     <Compile Include="../../Models/CaptureShortcut.cs" />
     <Compile Include="../../Models/CaptureTarget.cs" />
     <Compile Include="../../Models/RecordingLayout.cs" />
+    <Compile Include="../../Services/Deskflow.cs" />
   </ItemGroup>
 </Project>

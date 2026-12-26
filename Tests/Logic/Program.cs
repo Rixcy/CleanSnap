@@ -1,5 +1,7 @@
 using System.Drawing;
+using System.Text;
 using CleanSnap.Models;
+using CleanSnap.Services;
 
 var shot = new CaptureShortcut(0x34, false, true, false, true);
 var record = new CaptureShortcut(0x35, true, false, false, true);
@@ -52,7 +54,13 @@ for (int y = 0; y < layout.Height; y++)
 }
 Check(new RecordingLayout(new Size(4, 5)).Pad(new byte[80]).Length == 64 * 64 * 4,
     "pad a tiny capture to encoder size");
-Console.WriteLine("Passed shortcut, mode switching, window hit testing and frame padding checks.");
+const string leave = "INFO: leaving computer\n", enter = "INFO: entering computer\n";
+string filler = string.Concat(Enumerable.Repeat("INFO: computer updated clipboard 1\n", 10_000));
+bool HasLeft(string log) => Deskflow.HasLeft(new MemoryStream(Encoding.UTF8.GetBytes(log)));
+Check(HasLeft(enter + leave) && !HasLeft(leave + enter), "the last switch says which computer has the keyboard");
+Check(HasLeft(enter + leave + filler) && !HasLeft(leave + enter + filler), "find a switch far back in the log");
+Check(!HasLeft("") && !HasLeft(filler), "stay here when the log has no switch");
+Console.WriteLine("Passed shortcut, mode switching, window hit testing, frame padding and Deskflow checks.");
 
 static void Check(bool condition, string message)
 {
