@@ -19,6 +19,7 @@ public partial class PinnedWindow : Window
     private readonly CaptureResult _capture;
     private readonly AppSettings _settings;
     private readonly DispatcherTimer _statusTimer;
+    private readonly Rect? _growFrom;
 
     private double _baseDipWidth;
     private double _baseDipHeight;
@@ -36,11 +37,21 @@ public partial class PinnedWindow : Window
     private System.Windows.Point _externalDragStartScreen;
     private DateTime _lastClickTime = DateTime.MinValue;
 
-    public PinnedWindow(CaptureResult capture, AppSettings settings, System.Windows.Point? initialLocationDip = null)
+    public CaptureResult Capture => _capture;
+
+    /// <param name="growFrom">Thumbnail bounds in DIPs that the window appears to grow out of.</param>
+    /// <param name="enlarge">Opens small captures at no less than twice the thumbnail size, instead of 100%.</param>
+    public PinnedWindow(
+        CaptureResult capture,
+        AppSettings settings,
+        System.Windows.Point? initialLocationDip = null,
+        Rect? growFrom = null,
+        bool enlarge = false)
     {
         InitializeComponent();
         _capture = capture;
         _settings = settings;
+        _growFrom = growFrom;
 
         PinnedImage.Source = capture.Image;
 
@@ -58,8 +69,11 @@ public partial class PinnedWindow : Window
 
         double maxInitW = SystemParameters.WorkArea.Width * 0.72;
         double maxInitH = SystemParameters.WorkArea.Height * 0.72;
-        double fitScale = Math.Min(1.0, Math.Min(maxInitW / _baseDipWidth, maxInitH / _baseDipHeight));
-        _windowScale = Math.Max(MinZoom, fitScale);
+        double openScale = enlarge && growFrom is { } thumbnail
+            ? Math.Max(1.0, 2.0 * thumbnail.Width / _baseDipWidth)
+            : 1.0;
+        double fitScale = Math.Min(openScale, Math.Min(maxInitW / _baseDipWidth, maxInitH / _baseDipHeight));
+        _windowScale = Math.Clamp(fitScale, MinZoom, MaxZoom);
 
         Width = _baseDipWidth * _windowScale + FrameMarginTotal + BorderOverhead;
         Height = _baseDipHeight * _windowScale + FrameMarginTotal + BorderOverhead;
@@ -97,6 +111,31 @@ public partial class PinnedWindow : Window
         ApplyZoomVisuals(keepCenter: false);
         ClampToVirtualDesktop();
         ShowStatus($"{Math.Round(TotalZoom * 100)}%");
+        if (_growFrom is { } thumbnail)
+            PlayGrowAnimation(thumbnail);
+    }
+
+    private void PlayGrowAnimation(Rect thumbnail)
+    {
+        double frameWidth = Width - FrameMarginTotal;
+        double frameHeight = Height - FrameMarginTotal;
+        double startScale = Math.Clamp(thumbnail.Width / frameWidth, 0.1, 1.0);
+
+        // Anchor on the part of the frame nearest the card, so it opens from that direction
+        var scale = new ScaleTransform
+        {
+            CenterX = Math.Clamp(thumbnail.X + thumbnail.Width / 2 - Left - FrameMarginTotal / 2, 0, frameWidth),
+            CenterY = Math.Clamp(thumbnail.Y + thumbnail.Height / 2 - Top - FrameMarginTotal / 2, 0, frameHeight)
+        };
+        FrameBorder.RenderTransform = scale;
+
+        var grow = new DoubleAnimation(startScale, 1.0, TimeSpan.FromMilliseconds(220))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        FrameBorder.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120)));
     }
 
     private double TotalZoom => _windowScale * _innerScale;
