@@ -85,8 +85,8 @@ export function moveFocus(element: HTMLElement): void {
 }
 
 /**
- * To call with the first move of a drag. Otherwise Chrome sees a scroll in a quick drag by finger, and spends the next tap
- * on stopping that. Where a finger may scroll the page up and down, only a sideways drag is claimed.
+ * Call this with the first move of a drag. Otherwise Chrome takes a quick drag by finger for a scroll, and spends the next
+ * tap on stopping it. Where a finger may scroll the page up and down, only a sideways drag is claimed.
  */
 export function claim(element: HTMLElement, { pointerType }: PointerEvent, dx: number, dy: number): void {
   if (pointerType !== 'touch' || (getComputedStyle(element).touchAction !== 'none' && Math.abs(dy) > Math.abs(dx))) return;
