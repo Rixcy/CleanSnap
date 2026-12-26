@@ -37,7 +37,7 @@ for size in 16 32 128 256 512; do
     sips -z "$double" "$double" Assets/CleanSnap.png --out "$icons/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$icons" -o "$contents/Resources/CleanSnap.icns"
-cp LICENSE "$contents/Resources/"
+cp LICENSE Assets/SettingsHeader.png "$contents/Resources/"
 codesign --force --sign - "$app"
 codesign --verify --strict --all-architectures "$app"
 archive="CleanSnap-$version-macos-universal.zip"

@@ -32,7 +32,7 @@ The demo buttons, like “Flick it at the edge”, are in [`stages.ts`](src/scri
 | `npm test` | Builds the site, with and without the Mac app, and tests it in a browser. Run `npx playwright install chromium` once first |
 | `npm run check` | Checks the types |
 | `npm run scenery` | Redraws the hills, the sheep and everything else in `src/assets` |
-| `npm run artwork` | Redraws the icons and the share image in `public` |
+| `npm run artwork` | Redraws the icons and share image in `public`, plus the Windows and Mac icons and Settings header in `../Assets` |
 
 ## Publishing
 

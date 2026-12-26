@@ -123,7 +123,7 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Image Source="pack://application:,,,/Assets/CleanSnap.ico"
+            <Image Source="pack://application:,,,/Assets/CleanSnap.png"
                    Width="46" Height="46"
                    RenderOptions.BitmapScalingMode="HighQuality"
                    Margin="0,0,14,0"

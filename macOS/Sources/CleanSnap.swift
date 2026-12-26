@@ -14,7 +14,10 @@ final class CleanSnap: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        status.button?.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "CleanSnap")
+        let mark = NSApp.applicationIconImage.copy() as? NSImage
+        mark?.size = NSSize(width: 18, height: 18)
+        mark?.accessibilityDescription = "CleanSnap"
+        status.button?.image = mark
         let menu = NSMenu()
         menu.delegate = self
         status.menu = menu
@@ -102,6 +105,7 @@ final class CleanSnap: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
             window.title = first ? "Welcome to CleanSnap" : "CleanSnap Settings"
             window.isReleasedWhenClosed = false
             window.delegate = self
+            window.setContentSize(host.view.fittingSize)
             window.center()
             setup = window
             model = state
