@@ -1,0 +1,686 @@
+/* CleanSnap's interface, with the sizes and colors from its XAML. */
+
+.pill {
+  padding: 4px 8px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 6px;
+  background: rgb(17 24 39 / 0.9);
+  color: #fff;
+  font: 600 12px/16px var(--app);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hint {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  max-width: calc(100% - 24px);
+  padding: 6px 14px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 16px;
+  background: rgb(15 23 42 / 0.85);
+  color: rgb(241 245 249 / 0.9);
+  font: 400 12px/18px var(--app);
+  text-align: center;
+  white-space: pre-wrap;
+}
+
+/* The selection: a cyan edge, its dark outline, and the veil over everything outside. */
+.frame {
+  border: 1.5px solid var(--snap);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.69),
+    0 0 0 max(200vw, 200vh) rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+
+.frame > * {
+  position: absolute;
+}
+
+.frame .handle {
+  width: 7px;
+  height: 7px;
+  margin: -4.25px;
+  border: 1px solid var(--snap-deep);
+  border-radius: 1.5px;
+  background: #fff;
+}
+
+.frame .guide {
+  background: repeating-linear-gradient(var(--along), rgb(255 255 255 / 0.4) 0 3px, transparent 3px 7px);
+}
+
+.frame .guide.x {
+  --along: to right;
+  left: -200vw;
+  right: -200vw;
+  height: 1px;
+}
+
+.frame .guide.y {
+  --along: to bottom;
+  top: -200vh;
+  bottom: -200vh;
+  width: 1px;
+}
+
+.frame .third {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.frame .third.x {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.frame .third.y {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.frame .pill {
+  left: -1.5px;
+}
+
+.frame .pill:empty {
+  display: none;
+}
+
+.frame .pill,
+.frame .pill[data-side='above'] {
+  bottom: calc(100% + 9px);
+}
+
+.frame .pill[data-side='below'] {
+  top: calc(100% + 9px);
+  bottom: auto;
+}
+
+.frame .pill[data-side='inside'] {
+  top: 8px;
+  bottom: auto;
+  left: 8px;
+}
+
+.frame.tiny .handle,
+.frame.small .third {
+  display: none;
+}
+
+/* A picked window is tinted, with none of the drag guides. */
+.frame.tinted,
+.picking .frame {
+  background: rgb(56 189 248 / 0.157);
+}
+
+.frame.tinted > :not(.pill),
+.picking .frame > :not(.pill) {
+  display: none;
+}
+
+.frame.tinted {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.69);
+}
+
+.loupe {
+  width: 158px;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 10px;
+  background: rgb(17 24 39 / 0.94);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.55);
+  pointer-events: none;
+}
+
+.loupe .lens {
+  position: relative;
+  width: 144px;
+  height: 144px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #0f172a;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+}
+
+.loupe canvas {
+  display: block;
+  width: 144px;
+  height: 144px;
+  image-rendering: pixelated;
+}
+
+.loupe .lens::before,
+.loupe .lens::after {
+  content: '';
+  position: absolute;
+}
+
+.loupe .lens::before {
+  inset: 0;
+  background:
+    linear-gradient(rgb(56 189 248 / 0.27) 0 0) 72px 0 / 1px 100% no-repeat,
+    linear-gradient(rgb(56 189 248 / 0.27) 0 0) 0 72px / 100% 1px no-repeat;
+}
+
+.loupe .lens::after {
+  inset: 67.5px;
+  border: 1.5px solid var(--snap);
+}
+
+.loupe .facts {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  align-items: center;
+  gap: 0 6px;
+  margin: 6px 2px 0;
+  font: 400 10.5px/13px var(--readout);
+  color: #94a3b8;
+}
+
+.loupe .swatch {
+  grid-row: span 2;
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 3px;
+}
+
+.loupe b {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #fff;
+}
+
+/* The live capture covers the whole window. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  outline: 0 !important;
+  background: rgb(0 0 0 / 0.204);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.overlay.selecting {
+  background: none;
+}
+
+.overlay.picking {
+  cursor: pointer;
+}
+
+.overlay .frame {
+  position: absolute;
+}
+
+.overlay .hint {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  width: max-content;
+  translate: -50% 0;
+  transition: opacity 0.1s;
+}
+
+.overlay .hint.faint {
+  opacity: 0.35;
+}
+
+.overlay .hint button {
+  display: none;
+  min-height: 36px;
+  margin: -2px -8px -2px 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.touch .overlay .hint button {
+  display: block;
+}
+
+.overlay .loupe {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.cross::before,
+.cross::after {
+  content: '';
+  position: absolute;
+  background: repeating-linear-gradient(var(--along), rgb(255 255 255 / 0.8) 0 4px, rgb(0 0 0 / 0.45) 4px 7px);
+}
+
+.cross::before {
+  --along: to right;
+  inset: var(--y) 0 auto;
+  height: 1px;
+}
+
+.cross::after {
+  --along: to bottom;
+  inset: 0 auto 0 var(--x);
+  width: 1px;
+}
+
+/* The page holds still, and the app's own previews step aside, while a capture is open. */
+.capturing *,
+.capturing *::before,
+.capturing *::after {
+  animation-play-state: paused !important;
+}
+
+.capturing :is([data-live-cards], .tray) {
+  visibility: hidden;
+}
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.layer > .pin,
+.cards > .card {
+  pointer-events: auto;
+}
+
+.cards {
+  position: absolute;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 296px;
+  padding: 3px;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 12px;
+  background: rgb(20 26 36 / 0.95);
+  box-shadow: 0 5px 18px rgb(0 0 0 / 0.55);
+  transition: translate 0.18s ease-out, opacity 0.14s;
+}
+
+html:not(.js) .card {
+  inset: auto 22px 22px auto;
+}
+
+html:not(.js) .face .actions {
+  display: none;
+}
+
+.card.held {
+  transition: none;
+}
+
+.card[data-hint='pin'] {
+  border-color: var(--snap);
+}
+
+.card[data-hint='dismiss'] {
+  border-color: #ef4444;
+}
+
+.face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 96px;
+  max-height: 178px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 8px;
+  background: #0b0f17;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage .face {
+  touch-action: pan-y;
+}
+
+.face img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.face .size {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 5px;
+  background: rgb(15 23 42 / 0.8);
+  color: #e2e8f0;
+  font: 400 10.5px/13px var(--readout);
+}
+
+.face .actions {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 7px;
+  background: rgb(8 11 18 / 0.55);
+  opacity: 0;
+}
+
+.face .actions > button {
+  pointer-events: none;
+}
+
+/* A finger hovers just before it taps, so a touch screen waits for the tap to show the buttons. */
+.card:is(.open, :has(:focus-visible)):not(.dragging) :is(.actions, .actions > button),
+html:not(.touch) .card:hover:not(.dragging) :is(.actions, .actions > button) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.card:is(.open, :has(:focus-visible)):not(.dragging) .size,
+html:not(.touch) .card:hover:not(.dragging) .size {
+  opacity: 0;
+}
+
+.face .word {
+  width: 96px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 7px;
+  background: rgb(248 250 252 / 0.92);
+  color: #0f172a;
+  font: 600 12px/16px var(--app);
+}
+
+.face .word:hover {
+  background: #fff;
+}
+
+.face .word:active {
+  background: #bae6fd;
+}
+
+.face .round {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 50%;
+  background: rgb(17 24 39 / 0.75);
+  color: #e2e8f0;
+}
+
+/* Room for a finger around a 24px button. */
+.face .round::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.face .round:hover,
+.tools button:hover {
+  border-color: rgb(255 255 255 / 0.5);
+  background: rgb(2 132 199 / 0.9);
+}
+
+.face [data-do='dismiss'],
+.face [data-do='folder'] {
+  left: 7px;
+}
+
+.face [data-do='pin'],
+.face [data-do='delete'] {
+  right: 7px;
+}
+
+.face [data-do='dismiss'],
+.face [data-do='pin'] {
+  top: 7px;
+}
+
+.face [data-do='folder'],
+.face [data-do='delete'] {
+  bottom: 7px;
+}
+
+.flag,
+.toast {
+  position: absolute;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: #fff;
+  font: 600 12px/16px var(--app);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.flag {
+  background: rgb(2 132 199 / 0.9);
+}
+
+.card[data-hint='dismiss'] .flag {
+  background: rgb(220 38 38 / 0.9);
+}
+
+.toast {
+  bottom: 8px;
+  padding: 3px 8px;
+  background: #047857;
+  font-size: 11px;
+}
+
+:is(.flag, .toast, .status):empty {
+  display: none;
+}
+
+.pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  border: 1.5px solid rgb(56 189 248 / 0.533);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.5);
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pin.panning {
+  cursor: grab;
+}
+
+.pin .view {
+  position: relative;
+  overflow: hidden;
+}
+
+.pin .sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.pin .sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pin .sheet.crisp img {
+  image-rendering: pixelated;
+}
+
+.tools {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  gap: 4px;
+  padding: 5px 6px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.2);
+  background: rgb(11 17 32 / 0.8);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s;
+}
+
+.pin:is(:focus, :focus-within) .tools,
+html:not(.touch) .pin:hover .tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tools button {
+  min-width: 24px;
+  padding: 3px 7px;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 6px;
+  background: rgb(15 23 42 / 0.8);
+  color: #f1f5f9;
+  font: 600 11px/16px var(--app);
+}
+
+.tools .push,
+.tools [data-do='in'] + [data-do='close'] {
+  margin-left: auto;
+}
+
+.status {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  translate: -50%;
+  padding: 4px 10px;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 7px;
+  background: rgb(15 23 42 / 0.9);
+  color: #fff;
+  font: 600 12px/16px var(--app);
+  white-space: pre;
+  pointer-events: none;
+}
+
+.tray {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 18px 0 11px;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 12px;
+  background: rgb(17 24 39 / 0.94);
+  box-shadow: 0 5px 18px rgb(0 0 0 / 0.35);
+  color: #fff;
+  font: 600 14px/20px var(--app);
+}
+
+.tray:hover {
+  background: #1e293b;
+}
+
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 110;
+  width: 128px;
+  margin: 14px 0 0 14px;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.ghost img {
+  display: block;
+  width: 100%;
+  max-height: 100px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+/* While a file is dragged, the cursor says whether it can be dropped here. */
+[data-carry='no-drop'] * {
+  cursor: no-drop !important;
+}
+
+[data-carry='copy'] * {
+  cursor: copy !important;
+}
+
+.notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 120;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  padding: 12px 18px;
+  border-radius: 10px;
+  translate: -50%;
+  background: var(--panel);
+  color: #fff;
+  font-size: 16px;
+}
+
+.window {
+  overflow: hidden;
+  border: 1px solid rgb(11 17 32 / 0.18);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 18px 44px rgb(11 17 32 / 0.24);
+  color: var(--ink);
+}
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 14px;
+  background: #f1f5f9;
+  font: 400 12px/16px var(--app);
+}
+
+.titlebar svg {
+  opacity: 0.75;
+}
+
+.window .inside {
+  padding: 14px 16px 16px;
+}
+
+@media (max-width: 600px) {
+  .card {
+    width: 224px;
+  }
+}

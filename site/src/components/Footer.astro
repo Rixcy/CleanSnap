@@ -1,0 +1,66 @@
+---
+import { REPO } from '../lib/release';
+import Mark from './Mark.astro';
+
+interface Props {
+  mac: boolean;
+}
+const { mac } = Astro.props;
+---
+
+<footer>
+  <div class="wrap">
+    <p class="brand"><Mark size={30} />CleanSnap</p>
+    <p>
+      Made by <a href="https://github.com/Rixcy">Rixcy</a> and free under the <a href={`${REPO}/blob/main/LICENSE`}>MIT license</a>.
+      Inspired by CleanShot X for Mac, and not connected with it{mac ? ', Microsoft or Apple' : ' or with Microsoft'}.
+    </p>
+    <ul>
+      <li><a href={REPO}>Source code</a></li>
+      <li><a href={`${REPO}/issues`}>Report a problem</a></li>
+    </ul>
+  </div>
+</footer>
+
+<style>
+  footer {
+    background: #050f20;
+    color: #d5e2f5;
+    font-size: 16px;
+  }
+
+  .wrap {
+    display: grid;
+    gap: 20px 48px;
+    padding-block: 40px 88px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 19px;
+    font-weight: 750;
+    font-stretch: 112%;
+    letter-spacing: -0.02em;
+    color: #fff;
+  }
+
+  p:not(.brand) {
+    max-width: 34em;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    list-style: none;
+  }
+
+  @media (min-width: 900px) {
+    .wrap {
+      grid-template-columns: auto 1fr auto;
+      align-items: start;
+    }
+  }
+</style>

@@ -1,0 +1,126 @@
+---
+interface Props {
+  mac: boolean;
+}
+const { mac } = Astro.props;
+---
+
+<section class="recording" aria-labelledby="recording-title" data-window>
+  <div class="scene" aria-hidden="true">
+    <div class="walk">
+      <div class="sheep"></div>
+      <svg width="20" height="28" viewBox="0 0 20 28"><path d="M1.5 1.5v20l4.8-4.5 3.2 7.6 3.6-1.5-3.2-7.4h6.6z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"></path></svg>
+    </div>
+  </div>
+  <div class="wrap">
+    <h2 id="recording-title">Win + Shift + 5 records</h2>
+    <p class="lede">
+      Drag out an area, or tap Space and pick a window, and it starts. The same keys stop it, or click the tray icon,
+      which turns red so you don’t forget. You get an MP4 in the folder with your screenshots. The cursor is in the video. Sound isn’t.
+      {mac && 'The Mac app doesn’t record.'}
+    </p>
+  </div>
+  <div class="taskbar" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#fff"></circle><circle cx="16" cy="16" r="13" fill="#dc143c"></circle><path d="M10 10h12v12H10z" fill="#fff"></path></svg>
+    <span>5:02 PM</span>
+  </div>
+</section>
+
+<style>
+  .recording {
+    position: relative;
+    min-height: calc(420 * var(--px));
+    overflow: hidden;
+    isolation: isolate;
+    color: #fff;
+  }
+
+  .scene {
+    background: #2a2a5e url('../assets/dusk.png') center bottom / calc(1280 * var(--px)) auto no-repeat;
+  }
+
+  .wrap {
+    padding-top: 150px;
+  }
+
+  .lede {
+    max-width: 31em;
+    margin-top: 24px;
+  }
+
+  .walk {
+    position: absolute;
+    bottom: 74px;
+    left: 0;
+    width: max-content;
+    animation: cross 64s -22s linear infinite;
+  }
+
+  .walk .sheep {
+    position: static;
+    animation: step 0.7s steps(1) infinite;
+  }
+
+  .walk svg {
+    position: absolute;
+    top: -14px;
+    left: 86px;
+    animation: tag 5s ease-in-out infinite;
+  }
+
+  @keyframes cross {
+    from {
+      translate: 100vw;
+    }
+    to {
+      translate: -110px;
+    }
+  }
+
+  @keyframes step {
+    0% {
+      background-position-x: 40%;
+    }
+    25% {
+      background-position-x: 60%;
+    }
+    50% {
+      background-position-x: 40%;
+    }
+    75% {
+      background-position-x: 80%;
+    }
+  }
+
+  @keyframes tag {
+    50% {
+      translate: 12px -10px;
+    }
+  }
+
+  .taskbar {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: flex-end;
+    height: 48px;
+    /* Clear of the floating Capture button. */
+    padding: 0 164px 0 20px;
+    background: rgb(17 24 39 / 0.92);
+    font: 400 13px/20px var(--app);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .walk {
+      translate: 46vw;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .recording {
+      min-height: 980px;
+    }
+  }
+</style>

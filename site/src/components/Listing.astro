@@ -1,0 +1,66 @@
+---
+// The same little page twice: the way it was designed, and the way it was built. Screen readers get one.
+const { design = false } = Astro.props;
+---
+
+<div class:list={['listing', { design }]} aria-hidden={design && 'true'}>
+  <div class="photo"><div class="meadow"></div><div class="sheep"></div></div>
+  <p class="name">Brian</p>
+  <p>Four years old. Likes hills, dislikes fences. Comes with his own coat.</p>
+  <span class="adopt">Adopt Brian</span>
+</div>
+
+<style>
+  .listing {
+    width: 100%;
+    height: 100%;
+    padding: 18px 20px 20px;
+    background: #fff;
+    font: 400 15px/22px 'Mona Sans', sans-serif;
+    color: var(--ink);
+    text-align: left;
+  }
+
+  .photo {
+    position: relative;
+    height: 206px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    border-radius: 8px;
+  }
+
+  .photo .meadow {
+    background-position: 69% 74%;
+  }
+
+  .photo .sheep {
+    --px: 4px;
+    left: calc(50% - 80px);
+    bottom: 18px;
+    background-position-x: 40%;
+    animation: none;
+  }
+
+  .name {
+    margin-bottom: 4px;
+    font-size: 24px;
+    font-weight: 750;
+    font-stretch: 112%;
+    line-height: 28px;
+    letter-spacing: -0.02em;
+  }
+
+  .adopt {
+    display: inline-block;
+    margin-top: 24px;
+    padding: 11px 20px;
+    border-radius: 9px;
+    background: #1b5733;
+    color: #fff;
+    font-weight: 650;
+  }
+
+  .design .adopt {
+    margin-top: 16px;
+  }
+</style>

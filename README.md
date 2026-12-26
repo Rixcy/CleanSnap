@@ -188,6 +188,8 @@ CleanSnap/
 │   └── CleanSnap.iss                 # Inno Setup 6 per-user Windows installer script
 ├── .github/workflows/
 │   └── release.yml                   # Automated GitHub Actions release pipeline
+├── site/
+│   └── README.md                     # The website: how to run, test and publish it
 └── Assets/
     ├── CleanSnap.ico                 # Multi-resolution app & tray icon (16px–256px)
     └── CleanSnap.png                 # 512×512 transparent master icon
