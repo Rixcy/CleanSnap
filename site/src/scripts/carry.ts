@@ -46,7 +46,7 @@ export function carry(capture: Capture, { pointerId, clientX, clientY, isTrusted
     follow(clientX, clientY);
     addEventListener('pointermove', ({ pointerId: id, clientX: x, clientY: y, buttons }) => {
       if (id !== pointerId) return;
-      // The button can come up outside the browser without a word about it.
+      // The button came up outside the browser, and no event said so.
       if (isTrusted && !buttons) release('outside');
       else follow(x, y);
     }, listen);
