@@ -76,3 +76,9 @@ const status = document.querySelector<HTMLElement>('[data-status]')!;
 export function say(text: string): void {
   status.textContent = text;
 }
+
+/** Gives the keyboard a new place. The page scrolls there only for someone who is using the keyboard. */
+export function moveFocus(element: HTMLElement): void {
+  element.focus({ preventScroll: true });
+  if (element.matches(':focus-visible')) element.scrollIntoView({ block: 'nearest' });
+}

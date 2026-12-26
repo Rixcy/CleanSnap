@@ -149,6 +149,7 @@ test('works from the keyboard alone', async ({ page }) => {
 
   const copy = preview(page).getByRole('button', { name: 'Copy' });
   await expect(copy).toBeFocused();
+  await expect(preview(page).locator('.actions')).toHaveCSS('opacity', '1');
   await page.keyboard.press('Enter');
   await expect(preview(page)).toHaveCount(0);
   await expect(button).toBeFocused();
@@ -179,9 +180,13 @@ test('the keyboard is never left nowhere, or on a button that is off screen', as
   await page.keyboard.press('Escape');
   await expect(button).toBeFocused();
 
+  // In a low window the slider is out of view, so the page has to follow.
+  await page.setViewportSize({ width: 800, height: 400 });
   await page.getByRole('group', { name: 'Pinned design' }).focus();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('slider', { name: /Fade/ })).toBeFocused();
+  const fade = page.getByRole('slider', { name: /Fade/ });
+  await expect(fade).toBeFocused();
+  await expect(fade).toBeInViewport();
 });
 
 test('holding Enter opens the capture and stops there', async ({ page }) => {
@@ -322,7 +327,7 @@ test('the drag demo still lands when the page scrolls on the way', async ({ page
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.getByRole('button', { name: 'Hold Ctrl and drag it' }).click();
   await expect(page.locator('.ghost')).toBeVisible();
-  await page.mouse.wheel(0, -150);
+  await page.mouse.wheel(0, -300);
   await expect(stage).toContainText('That’s Brian. He does this.');
 });
 
@@ -336,15 +341,19 @@ test('a double-click on a window takes one picture', async ({ page }) => {
 test('the magnifier reads the top of the page after opening further down', async ({ page }) => {
   const color = page.locator('[data-rest] .loupe b');
   await page.mouse.move(1000, 200);
-  await expect(color).not.toHaveText('#000000');
+  await expect(color).toHaveText(/#(?!000000)/);
   const before = await color.textContent();
-  await page.mouse.move(0, 0);
+
+  await page.goto('about:blank');
   await page.goto('/#download');
-  await page.reload();
+  // It takes its picture while the page is down there.
+  await expect(color).toHaveText(/#(?!000000)/);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(1000);
   await expect(async () => {
     await page.evaluate(() => scrollTo(0, 0));
     await expect(page.locator('[data-hero]')).toHaveAttribute('data-framed', { timeout: 200 });
   }).toPass();
+  await page.mouse.move(1000, 201);
   await page.mouse.move(1000, 200);
   await expect(color).toHaveText(before!);
 });
