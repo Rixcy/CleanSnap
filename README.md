@@ -25,15 +25,23 @@ CleanSnap runs locally on Windows and Mac. No accounts, uploads, or tracking.
   <img src="docs/images/features.png" alt="A sheep selected with CleanSnap, shown in Quick Access with Copy and Save, then pinned at 200% zoom.">
 </picture>
 
-## Windows
+<br/>
+<br/>
 
-[Download the installer or portable ZIP](https://github.com/Rixcy/CleanSnap/releases/latest). Press `Win + Shift + S` for a screenshot or `Win + Shift + 5` to record a silent MP4. Drag to select an area, or tap `Space` to capture a window, including parts covered by other windows.
+<a href="https://cleansnap.rickbooth.me/demo.mp4">
+  <picture>
+    <source media="(max-width: 1200px)" srcset="docs/images/demo-narrow.png" width="100%">
+    <img align="left" width="46%" src="docs/images/demo.png" alt="Watch the 20-second CleanSnap demo: capture a sheep, pin it, zoom in and drag the screenshot into chat.">
+  </picture>
+</a>&nbsp;
+
+<strong id="windows">Windows</strong> · [Installer or portable ZIP](https://github.com/Rixcy/CleanSnap/releases/latest)\
+Press <kbd>Win + Shift + S</kbd> for a screenshot or <kbd>Win + Shift + 5</kbd> to record a silent MP4. Drag to select an area, or tap <kbd>Space</kbd> to capture a window, even if it’s partly covered.
+
+<strong id="macos">macOS</strong> · [Build with Xcode](docs/guide.md#build-on-a-mac)\
+Allow Screen Recording in System Settings. Press <kbd>Control + Option + S</kbd> and drag to capture an area. Command-drag the preview to pin it.<br clear="left"/>
 
 CleanSnap makes affected [Deskflow Mac image copies](https://github.com/deskflow/deskflow/issues/10368) pasteable on Windows when the clipboard contains only a Deskflow-marked image. If you copy something while a screenshot saves, the newer copy takes priority.
-
-## macOS
-
-[Build with Xcode](docs/guide.md#build-on-a-mac), then allow Screen Recording in System Settings. Press `Control + Option + S` and drag to capture an area. Command-drag the preview to pin it.
 
 ---
 
