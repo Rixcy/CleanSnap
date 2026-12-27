@@ -1,4 +1,4 @@
-import { calm, claim, clamp, copy, say, type Capture, type Point } from './capture';
+import { calm, claim, clamp, copy, onWheel, say, type Capture, type Point } from './capture';
 import { carry } from './carry';
 
 const LEAST = 0.2;
@@ -18,8 +18,6 @@ interface Opening {
 }
 
 let front = 1;
-let scrolledAt = 0;
-addEventListener('scroll', () => (scrolledAt = performance.now()), { passive: true });
 
 /** A capture floating above everything else. It can be moved, zoomed, panned and faded. */
 export class Pin extends EventTarget {
@@ -201,19 +199,11 @@ export class Pin extends EventTarget {
 
   private listen(): void {
     const { element, view } = this;
-    let movedAt = 0;
 
-    element.addEventListener('pointermove', (event) => {
-      if (event.movementX || event.movementY) movedAt = performance.now();
-    });
-    element.addEventListener('wheel', (event) => {
-      // Scrolling the page with a still cursor should carry on past a pin.
-      if (movedAt < scrolledAt) return;
-      event.preventDefault();
-      const notches = clamp(-(event.deltaY || event.deltaX) / (event.deltaMode ? 3 : 100), -2, 2);
+    onWheel(element, (notches, event) => {
       if (event.shiftKey) this.setFade(this.fade + notches * 0.08);
       else this.setZoom(this.zoom * 1.15 ** notches, event.ctrlKey);
-    }, { passive: false });
+    });
 
     element.addEventListener('pointerdown', (event) => this.press(event));
     element.addEventListener('auxclick', (event) => event.button === 1 && this.close());

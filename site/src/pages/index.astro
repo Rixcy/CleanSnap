@@ -3,6 +3,7 @@ import Corner from '../components/Corner.astro';
 import Download from '../components/Download.astro';
 import Footer from '../components/Footer.astro';
 import Hero from '../components/Hero.astro';
+import Markup from '../components/Markup.astro';
 import Overlay from '../components/Overlay.astro';
 import Pinned from '../components/Pinned.astro';
 import Recording from '../components/Recording.astro';
@@ -30,7 +31,7 @@ const app = {
 
 <Page
   title={mac ? 'CleanSnap: free screenshots for Windows and Mac' : 'CleanSnap: free screenshots and screen recording for Windows'}
-  description={`A free, open-source screenshot tool for Windows ${mac ? 'and Mac' : '10 and 11'}. Drag a box, then copy it, save it, pin it to your screen or drop it into another app. Try it on the page.`}
+  description={`A free, open-source screenshot tool for Windows ${mac ? 'and Mac' : '10 and 11'}. Drag a box, then copy it, save it, mark it up, pin it to your screen or drop it into another app. Try it on the page.`}
 >
   <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(app)} />
   <main>
@@ -38,6 +39,7 @@ const app = {
     <Corner />
     <Pinned />
     <Windows mac={mac} />
+    <Markup />
     <Recording mac={mac} />
     <Shortcuts mac={mac} />
     <Download release={release} />

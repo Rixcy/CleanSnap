@@ -139,8 +139,9 @@ const { release } = Astro.props;
     font-weight: 500;
   }
 
-  /* On a Mac, the Mac's button and small print take the place of the Windows ones after them. */
-  :global(html:not(.mac)) .for-mac,
+  /* On a Mac, the Mac's button and small print take the place of the Windows ones after them.
+     A snapshot has no html element, so this can't name it. */
+  :global(:not(.mac) > body) .for-mac,
   :global(.mac) .for-mac + * {
     display: none;
   }

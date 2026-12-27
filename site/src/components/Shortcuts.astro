@@ -25,6 +25,7 @@ const groups: { title: string; rows: [string, string][] }[] = [
       ['+ / - / 0', 'Zoom in, zoom out, back to 100%'],
       ['Alt + drag', 'Move it while it’s zoomed in'],
       ['Ctrl + C', 'Copy it'],
+      ['Right-click', 'Mark it up, copy it, or save it'],
       ['Esc / Middle-click', 'Close it'],
     ],
   },
@@ -44,12 +45,25 @@ const groups: { title: string; rows: [string, string][] }[] = [
     title: 'On a preview',
     rows: [
       ['Click', 'See it large. Esc closes it again'],
+      ['Scroll', 'Make it larger or smaller'],
       ['Drag it out', 'Drop the file into another app'],
       ['Ctrl + drag', 'Pin it where you let go'],
       ['Double-click', 'Pin it in the middle of the screen'],
       ['Flick it at the edge', 'Put it away'],
       ['Alt + click Copy', 'Copy it and keep the preview'],
-      ['Right-click', 'Copy the file path, open it, or show it in Explorer'],
+      ['Right-click', 'Mark it up, copy the file path, open it, or show it in Explorer'],
+    ],
+  },
+  {
+    title: 'In the editor',
+    rows: [
+      ['Ctrl + Z', 'Undo the last mark, or the last brush stroke'],
+      ['Ctrl + S', 'Save a copy'],
+      ['Space', 'Play a recording, or pause it'],
+      ['Scroll', 'Zoom in on a cutout, up to 16 times'],
+      ['Ctrl + = / Ctrl + -', 'Zoom in, zoom out'],
+      ['Alt + drag', 'Move around while it’s zoomed in'],
+      ['Ctrl + 0', 'Fit the whole picture'],
     ],
   },
 ];
@@ -66,7 +80,7 @@ const parts = (keys: string) => keys.split(/( \+ | \/ )/);
       {
         mac && (
           <>
-            On a Mac it’s <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>S</kbd>, and <a href={`${REPO}#macos`}>the other keys differ too</a>.
+            On a Mac it’s <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>S</kbd>, and <a href={`${REPO}/blob/main/docs/guide.md#macos`}>the other keys differ too</a>.
           </>
         )
       }

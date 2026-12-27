@@ -334,6 +334,51 @@ test('a click opens a preview large and leaves it in its corner, and a double-cl
   await expect(pin).toBeFocused();
 });
 
+test('scrolling over a preview resizes that one, and never over another', async ({ page }) => {
+  const cards = page.locator('[data-live-cards] .card');
+  await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });
+  await expect(cards).toHaveCount(1);
+  await drag(page, { x: 200, y: 200 }, { x: 400, y: 400 });
+  await expect(cards).toHaveCount(2);
+  const [older, newest] = [cards.first(), cards.last()];
+  const box = async (card = newest) => (await card.boundingBox())!;
+  const [before, other] = [await box(), await box(older)];
+
+  const { x, y } = await grip(newest);
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await box()).width).toBeCloseTo(before.width * 1.15, 0);
+  expect((await box(older)).width).toBe(other.width);
+  const after = await box();
+  expect(after.x + after.width).toBeCloseTo(before.x + before.width, 0);
+  expect(after.y + after.height).toBeCloseTo(before.y + before.height, 0);
+  await expect(newest.locator('.actions')).toHaveCSS('opacity', '0');
+
+  // As large as it goes, it is still all on screen, and the older one has moved out of its way.
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await box()).width).toBeGreaterThan(before.width * 2);
+  const [large, moved] = [await box(), await box(older)];
+  expect(Math.min(large.x, large.y)).toBeGreaterThanOrEqual(0);
+  expect(moved.x + moved.width <= large.x || moved.y + moved.height <= large.y).toBe(true);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+
+  // It shrinks towards its corner, so that is where the mouse has to be.
+  await page.mouse.move(after.x + after.width - 40, after.y + after.height - 20);
+  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 100);
+  await expect.poll(async () => (await box()).width).toBeCloseTo(before.width * 0.75, 0);
+});
+
+test('the editor demo takes the background out and puts it back', async ({ page }) => {
+  const editor = page.locator('[data-editor]');
+  const picture = editor.getByAltText('A sheep on a green hill');
+  await page.getByRole('button', { name: 'Remove the background' }).click();
+  await expect(picture).toBeHidden();
+  await expect(editor.getByText('JPEG 92%')).toBeHidden();
+  await page.getByRole('button', { name: 'Restore the background' }).click();
+  await expect(picture).toBeVisible();
+  await expect(editor.getByText('JPEG 92%')).toBeVisible();
+});
+
 test('a file that nothing takes goes back to its corner, which says how to pin it', async ({ page }) => {
   const card = preview(page);
   await drag(page, { x: 200, y: 200 }, { x: 500, y: 400 });

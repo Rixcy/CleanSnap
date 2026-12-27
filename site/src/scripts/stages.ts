@@ -208,3 +208,14 @@ export function windowStage(keep: (capture: Capture) => Promise<void>, fail: (er
   desk.addEventListener('focusout', () => point(null));
   desk.addEventListener('click', pick);
 }
+
+/** A marked-up picture that can lose its background and get it back. */
+export function editorStage(): void {
+  const editor = find('[data-editor]');
+  const button = find('[data-cut]');
+  button.addEventListener('click', () => {
+    const cut = editor.classList.toggle('cutout');
+    find('span', button).textContent = cut ? 'Restore the background' : 'Remove the background';
+    say(cut ? 'Background removed. The sheep and the marks are left.' : 'Background restored');
+  });
+}

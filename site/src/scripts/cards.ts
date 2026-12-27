@@ -1,4 +1,4 @@
-import { calm, claim, clamp, copy, moveFocus, save, say, type Capture, type Point } from './capture';
+import { calm, claim, clamp, copy, moveFocus, onWheel, save, say, type Capture, type Point } from './capture';
 import { carry } from './carry';
 import { Pin } from './pins';
 
@@ -75,15 +75,34 @@ export class Stack {
     this.arrange();
   }
 
-  private arrange(animate = true): void {
+  arrange(animate = true): void {
     const { clientWidth: width, clientHeight: height } = this.box;
-    const margin = width < 600 ? 14 : 22;
-    let edge = margin + (this.corner === 'bottom-right' ? this.floor : 0);
+    const { margin, start } = this;
+    let [side, edge, column] = [margin, start, 0];
     for (const { element, dock } of this.cards) {
-      const x = this.right ? width - margin - element.offsetWidth : margin;
-      dock({ x, y: this.corner.startsWith('top') ? edge : height - edge - element.offsetHeight }, animate);
-      edge += element.offsetHeight + 26;
+      const { offsetWidth: wide, offsetHeight: tall } = element;
+      // Another column, so a preview that grows never covers the older ones.
+      if (column && edge + tall > height - margin) [side, edge, column] = [side + column + 26, start, 0];
+      const inset = Math.min(side, width - wide - margin);
+      dock({ x: this.right ? width - wide - inset : inset, y: this.corner.startsWith('top') ? edge : height - edge - tall }, animate);
+      column = Math.max(column, wide);
+      edge += tall + 26;
     }
+  }
+
+  private get margin(): number {
+    return this.box.clientWidth < 600 ? 14 : 22;
+  }
+
+  /** How far from the top or bottom the first preview sits. */
+  private get start(): number {
+    return this.margin + (this.corner === 'bottom-right' ? this.floor : 0);
+  }
+
+  /** How many times larger a preview can get before it leaves the screen. */
+  room({ offsetWidth, offsetHeight }: HTMLElement): number {
+    const { clientWidth, clientHeight } = this.box;
+    return Math.min((clientWidth - 2 * this.margin) / offsetWidth, (clientHeight - this.start - this.margin) / offsetHeight);
   }
 }
 
@@ -94,6 +113,7 @@ export class Card {
   private readonly note: HTMLElement;
   private home: Point = { x: 0, y: 0 };
   private pressedAt = -Infinity;
+  private scale = 1;
   private noteTimer = 0;
   private closeTimer = 0;
 
@@ -105,7 +125,7 @@ export class Card {
     this.face = element.querySelector('.face')!;
     this.picture = element.querySelector('img')!;
     // Small captures are blown up to fill the card, and tall ones stop at 174 pixels.
-    this.picture.style.width = `min(100%, ${(174 * capture.width) / capture.height}px)`;
+    this.picture.style.width = `min(100%, calc(${(174 * capture.width) / capture.height}px * var(--scale, 1)))`;
     this.flag = element.querySelector('.flag')!;
     this.note = element.querySelector('.toast')!;
     element.querySelector('.size')!.textContent = `${capture.width} × ${capture.height}`;
@@ -113,6 +133,9 @@ export class Card {
     // The browser would take the keyboard away from the pin that a double-click has just opened.
     this.face.addEventListener('mousedown', (event) => this.element.inert && event.preventDefault());
     this.face.addEventListener('contextmenu', (event) => event.ctrlKey && event.preventDefault());
+    onWheel(element, (notches) => this.resize(notches));
+    // The picture stays clear until the mouse comes back for the buttons.
+    element.addEventListener('pointerleave', () => element.classList.remove('resized'));
     this.face.addEventListener('click', (event) => {
       const button = (event.target as Element).closest<HTMLElement>('[data-do]');
       if (button) void this.act(button.dataset.do!, event.altKey);
@@ -132,6 +155,14 @@ export class Card {
       duration: 220,
       easing: 'cubic-bezier(0.33, 1, 0.68, 1)',
     });
+  }
+
+  private resize(notches: number): void {
+    if (this.element.inert || this.element.classList.contains('dragging')) return;
+    this.scale = clamp(this.scale * Math.min(this.stack.room(this.element), 1.15 ** notches), 0.75, 3);
+    this.element.style.setProperty('--scale', String(this.scale));
+    this.element.classList.add('resized');
+    this.stack.arrange(false);
   }
 
   toast(text: string): void {

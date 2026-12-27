@@ -40,7 +40,7 @@ const { release } = Astro.props;
           CleanSnap isn’t code-signed, so the first time you open it, SmartScreen says “Windows protected your PC”.
           Choose <b>More info</b>, then <b>Run anyway</b>. To check the file first, compare it with the
           <a href={release.checksums} data-download="checksums">published checksums</a>, or
-          <a href={`${REPO}#readme`}>build it from source</a>.
+          <a href={`${REPO}/blob/main/docs/guide.md#build-from-source`}>build it from source</a>.
         </p>
       </div>
       {
@@ -48,7 +48,7 @@ const { release } = Astro.props;
           <div>
             <h3>The Mac app does a bit less</h3>
             <p>
-              It has the magnifier, the previews and the pins, but it can’t pick windows or record. It isn’t notarized by
+              It has the magnifier, the previews, the pins and the screenshot editor, but it can’t pick windows or record. It isn’t notarized by
               Apple, so macOS blocks it the first time. <a href="https://support.apple.com/en-us/102445">Apple shows how to open it anyway</a>.
             </p>
           </div>

@@ -1,0 +1,185 @@
+---
+import capture from '../assets/sheep-capture.png';
+import Icon from './Icon.astro';
+import Window from './Window.astro';
+
+// What this drawing weighs in each format, marks included. A cutout can only be a PNG.
+const formats = [
+  ['PNG', '16 KB'],
+  ['JPEG 92%', '53 KB'],
+  ['JPEG 70%', '26 KB'],
+  ['JPEG 45%', '17 KB'],
+];
+const cutout = '8 KB';
+---
+
+<section class="markup wrap" aria-labelledby="markup-title" data-window>
+  <div class="words">
+    <h2 id="markup-title">Draw on it before you send it</h2>
+    <p class="lede">
+      In the app, right-click a preview or a pin and choose Mark Up & Export. Draw, circle something or add a label,
+      then compare the file sizes and save a copy. Your capture stays as it was.
+    </p>
+    <p class="lede">
+      It can take the background out as well, and save what’s left as a transparent PNG. If the edges need a tidy, there’s a brush for that.
+    </p>
+    <button class="try for-js" type="button" data-cut><Icon name="play" /><span>Remove the background</span></button>
+  </div>
+  <Window title="CleanSnap · Mark Up & Export" class="editor" data-editor>
+    <div class="row" aria-hidden="true">
+      <span>Pen</span><span class="on">Circle</span><span>Text</span>
+      <i style="background:#ff445d" class="ink"></i><i style="background:#ffd443"></i><i style="background:#29b6ff"></i><i style="background:#fff"></i>
+      <span class="undo">Undo</span>
+    </div>
+    <div class="picture">
+      <img src={capture.src} width={capture.width} height={capture.height} alt="A sheep on a green hill, circled in red and labeled Brian" loading="lazy" draggable="false" />
+      <div class="sheep" aria-hidden="true"></div>
+      <svg viewBox="0 0 640 360" aria-hidden="true">
+        <ellipse cx="309" cy="262" rx="112" ry="76" fill="none" stroke="#ff445d" stroke-width="4"></ellipse>
+        <rect x="396" y="170" width="64" height="31" fill="#0b1120" fill-opacity="0.8"></rect>
+        <text x="428" y="192" text-anchor="middle" fill="#ff445d">Brian</text>
+      </svg>
+    </div>
+    <div class="row formats" aria-hidden="true">
+      {formats.map(([name, size], i) => <span class:list={{ on: !i, jpeg: i }}><b>{name}</b> {i ? size : <><span class="whole">{size}</span><span class="cut">{cutout}</span></>}</span>)}
+      <span class="save">Save a copy…</span>
+    </div>
+  </Window>
+</section>
+
+<style>
+  .markup {
+    display: grid;
+    gap: 48px clamp(40px, 6vw, 96px);
+    align-items: center;
+    padding-block: clamp(40px, 4vw, 64px) clamp(80px, 9vw, 140px);
+  }
+
+  .lede {
+    max-width: 28em;
+    margin-top: 24px;
+  }
+
+  .lede + .lede {
+    margin-top: 16px;
+  }
+
+  .try {
+    margin-top: 24px;
+  }
+
+  .editor :global(.inside) {
+    display: grid;
+    gap: 12px;
+    padding: 14px;
+    background: #0b1120;
+    color: #f8fafc;
+    font: 400 13px/18px var(--app);
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .row > span {
+    padding: 6px 11px;
+    border: 1px solid #334155;
+    border-radius: 7px;
+    background: #1e293b;
+    white-space: nowrap;
+  }
+
+  .row > .on {
+    border-color: var(--snap);
+    background: #123655;
+    color: #7dd3fc;
+  }
+
+  .row i {
+    width: 18px;
+    height: 18px;
+    margin: 0 4px;
+    border-radius: 50%;
+  }
+
+  .row .ink {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+    margin-left: 10px;
+  }
+
+  .formats > span {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+
+  .formats b {
+    font-weight: 600;
+  }
+
+  .formats > .save {
+    margin-left: auto;
+    border-color: var(--snap);
+    background: var(--snap);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* The checkerboard shows through wherever the picture is transparent. */
+  .picture {
+    --px: calc(100cqw / 160);
+    position: relative;
+    container-type: inline-size;
+    overflow: hidden;
+    border-radius: 6px;
+    background: repeating-conic-gradient(#607189 0 25%, #506077 0 50%) 0 0 / 24px 24px;
+  }
+
+  .picture img {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+  }
+
+  /* The same sheep, exactly where the picture has it. */
+  .picture .sheep {
+    top: calc(100% * 51 / 90);
+    left: calc(100% * 57 / 160);
+    width: 25%;
+    height: calc(100% * 28 / 90);
+    background-position-x: 40%;
+    animation: none;
+  }
+
+  .picture svg {
+    position: absolute;
+    inset: 0;
+    font: 600 20px var(--app);
+  }
+
+  .editor:not(:global(.cutout)) .cut,
+  .editor:global(.cutout) .whole {
+    display: none;
+  }
+
+  /* These keep their room, so the window stays the same size. */
+  .editor:global(.cutout) :is(img, .jpeg) {
+    visibility: hidden;
+  }
+
+  @media (max-width: 480px) {
+    .undo {
+      display: none;
+    }
+  }
+
+  @media (min-width: 960px) {
+    .markup {
+      grid-template-columns: 1fr 1.15fr;
+    }
+  }
+</style>

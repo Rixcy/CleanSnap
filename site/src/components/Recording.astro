@@ -14,11 +14,17 @@ const { mac } = Astro.props;
   </div>
   <div class="wrap">
     <h2 id="recording-title">Win + Shift + 5 records</h2>
-    <p class="lede">
-      Drag out an area, or tap Space and pick a window, and it starts. The same keys stop it, or click the tray icon,
-      which turns red so you don’t forget. You get an MP4 in the folder with your screenshots. The cursor is in the video. Sound isn’t.
-      {mac && 'The Mac app doesn’t record.'}
-    </p>
+    <div class="both">
+      <p class="lede">
+        Drag out an area, or tap Space and pick a window, and it starts. The same keys stop it, or click the tray icon,
+        which turns red so you don’t forget. You get an MP4 in the folder with your screenshots. The cursor is in the video. Sound isn’t.
+        {mac && 'The Mac app doesn’t record.'}
+      </p>
+      <p class="lede">
+        When you stop, the recording opens in an editor. Trim the ends, draw on it, or take the background out and get a
+        transparent MOV. You save a copy, so the first MP4 stays as it was.
+      </p>
+    </div>
   </div>
   <div class="taskbar" aria-hidden="true">
     <svg width="24" height="24" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#fff"></circle><circle cx="16" cy="16" r="13" fill="#dc143c"></circle><path d="M10 10h12v12H10z" fill="#fff"></path></svg>
@@ -43,9 +49,14 @@ const { mac } = Astro.props;
     padding-top: 150px;
   }
 
+  .both {
+    display: grid;
+    gap: 16px clamp(40px, 6vw, 96px);
+    margin-top: 24px;
+  }
+
   .lede {
     max-width: 31em;
-    margin-top: 24px;
   }
 
   .walk {
@@ -112,6 +123,14 @@ const { mac } = Astro.props;
     font: 400 13px/20px var(--app);
   }
 
+  /* Side by side, below the cloud and above the sunset. */
+  @media (min-width: 960px) {
+    .both {
+      grid-template-columns: 1fr 1fr;
+      margin-top: 52px;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .walk {
       translate: 46vw;
@@ -121,6 +140,12 @@ const { mac } = Astro.props;
   @media (max-width: 720px) {
     .recording {
       min-height: 980px;
+    }
+  }
+
+  @media (max-width: 360px) {
+    .recording {
+      min-height: 1080px;
     }
   }
 </style>

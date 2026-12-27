@@ -94,3 +94,19 @@ export function claim(element: HTMLElement, { pointerType }: PointerEvent, dx: n
   addEventListener('touchmove', (event) => event.cancelable && event.preventDefault(), { signal: done.signal, passive: false });
   for (const type of ['touchend', 'touchcancel']) addEventListener(type, () => done.abort(), { signal: done.signal });
 }
+
+let scrolledAt = 0;
+addEventListener('scroll', () => (scrolledAt = performance.now()), { passive: true });
+
+/** Calls back with how far the wheel turned, up being more than 0. Scrolling the page with a still cursor carries on past the element. */
+export function onWheel(element: HTMLElement, turn: (notches: number, event: WheelEvent) => void): void {
+  let movedAt = 0;
+  element.addEventListener('pointermove', (event) => {
+    if (event.movementX || event.movementY) movedAt = performance.now();
+  });
+  element.addEventListener('wheel', (event) => {
+    if (movedAt < scrolledAt) return;
+    event.preventDefault();
+    turn(clamp(-(event.deltaY || event.deltaX) / (event.deltaMode ? 3 : 100), -2, 2), event);
+  }, { passive: false });
+}

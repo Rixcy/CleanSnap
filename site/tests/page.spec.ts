@@ -36,7 +36,7 @@ test('says everything without JavaScript, and shows no dead buttons', async ({ b
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download for Windows' })).toHaveAttribute('href', /CleanSnap-Setup-.+\.exe$/);
-  await expect(page.getByRole('table')).toHaveCount(4);
+  await expect(page.getByRole('table')).toHaveCount(5);
   await expect(page.locator('button:visible, input:visible')).toHaveCount(0);
   await context.close();
 });

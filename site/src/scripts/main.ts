@@ -3,7 +3,7 @@ import { Stack } from './cards';
 import { downloads } from './download';
 import { select, type Start } from './overlay';
 import { rest, start } from './rest';
-import { cornerStage, pinStage, windowStage } from './stages';
+import { cornerStage, editorStage, pinStage, windowStage } from './stages';
 
 const button = document.querySelector<HTMLElement>('[data-hero] [data-capture]')!;
 const tray = document.querySelector<HTMLElement>('[data-tray]')!;
@@ -68,4 +68,5 @@ new IntersectionObserver(([entry]) => {
 cornerStage(live);
 pinStage();
 windowStage(keep, fail);
+editorStage();
 downloads();

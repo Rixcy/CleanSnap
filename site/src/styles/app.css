@@ -309,7 +309,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 296px;
+  --width: 296px;
+  width: calc(var(--width) * var(--scale, 1));
   padding: 3px;
   border: 1px solid rgb(255 255 255 / 0.24);
   border-radius: 12px;
@@ -343,7 +344,7 @@ html:not(.js) .face .actions {
   display: grid;
   place-items: center;
   min-height: 96px;
-  max-height: 178px;
+  max-height: calc(178px * var(--scale, 1));
   overflow: hidden;
   border: 1px solid rgb(255 255 255 / 0.14);
   border-radius: 8px;
@@ -392,13 +393,14 @@ html:not(.js) .face .actions {
 
 /* A finger hovers just before it taps, so a touch screen waits for the tap to show the buttons. */
 .card:is(.open, :has(:focus-visible)):not(.dragging) :is(.actions, .actions > button),
-html:not(.touch) .card:hover:not(.dragging) :is(.actions, .actions > button) {
+html:not(.touch) .card:hover:not(.dragging, .resized) :is(.actions, .actions > button) {
   opacity: 1;
   pointer-events: auto;
 }
 
 .card:is(.open, :has(:focus-visible)):not(.dragging) .size,
-html:not(.touch) .card:hover:not(.dragging) .size {
+html:not(.touch) .card:hover:not(.dragging) .size,
+.card.resized .size {
   opacity: 0;
 }
 
@@ -681,6 +683,6 @@ html:not(.touch) .pin:hover .tools {
 
 @media (max-width: 600px) {
   .card {
-    width: 224px;
+    --width: 224px;
   }
 }
