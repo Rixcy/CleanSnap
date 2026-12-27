@@ -32,14 +32,16 @@ Windows uses a built-in model. If CleanSnap asks for the [Microsoft Visual C++ x
 CleanSnap runs in the menu bar on macOS 14 or later. One universal app supports Apple silicon and Intel.
 
 1. [Build the ZIP on a Mac](#build-on-a-mac) or download `CleanSnap-x.x.x-macos-universal.zip` if it’s available in the [latest release](https://github.com/Rixcy/CleanSnap/releases/latest). For downloads, compare `shasum -a 256` on the ZIP with the release’s `SHA256SUMS.txt`.
-2. Unzip, move CleanSnap to Applications and launch it. The app has an ad hoc signature without Developer ID or notarization. macOS may block the first launch. See [Apple's guidance on opening apps](https://support.apple.com/en-us/102445) or build from source below.
-3. Allow CleanSnap under **System Settings → Privacy & Security → Screen Recording** (also called **Screen & System Audio Recording**). Retry in setup or quit and reopen if prompted. Updates may require fresh consent.
-4. Choose a shortcut, folder, file format, preview corner and login preference. The defaults copy the image and save a PNG in **Pictures → CleanSnap**. Reopen **Settings** from the menu bar to change these choices.
+2. Unzip, move CleanSnap to Applications and launch it. Releases after 1.0.5 are signed and notarized by Apple. macOS may block earlier ones and your own builds the first time. See [Apple's guidance on opening apps](https://support.apple.com/en-us/102445).
+3. Allow CleanSnap under **System Settings → Privacy & Security → Screen Recording** (also called **Screen & System Audio Recording**). Retry in setup or quit and reopen if prompted. Updating from 1.0.5 or earlier needs fresh consent, because the app’s signature changed.
+4. Choose a shortcut, folder, file format, preview corner and login preference. The defaults copy each screenshot and save a PNG in **Pictures → CleanSnap**. Reopen **Settings** from the menu bar to change these choices.
 
 | Action | Mac controls |
 |---|---|
 | Select an area on one display | Control + Option + S or **Capture Region** in the menu bar, then drag. Choose **Change** if the shortcut is taken. |
 | Adjust selection | Shift for a square, Space to reposition while dragging, arrows for one pixel or Shift + arrows for ten. Return sets the first corner and Return again captures. |
+| Capture a window | Tap Space before or during a drag, then click the highlighted window. You get the whole window, even where others cover it. Space returns to area selection. |
+| Record | Control + Option + 5 or **Record Region** in the menu bar, then select an area or window. Press the shortcut again or click the red menu bar icon to stop. |
 | Sample a color or cancel | C copies the hex color. Escape or right-click cancels. |
 | Use a preview | Scroll up or down over a preview to make it larger or smaller. Click to copy, swipe toward the edge to dismiss, drag inward into another app or Command-drag to pin. Right-click to save or reveal in Finder. |
 | Use a pin | Drag to move, scroll to zoom, Option-drag to pan and Shift-scroll to change opacity. Double-click toggles zoom. Press Escape or right-click and choose **Close Pin**. |
@@ -47,6 +49,8 @@ CleanSnap runs in the menu bar on macOS 14 or later. One universal app supports 
 | Inspect a cutout | Pinch or press `⌘=` / `⌘−` to zoom. Option-drag to pan. Press `⌘0` to fit. |
 
 **Recent Captures** holds the last ten images for this session. Dismissing a preview keeps its file. Saving, revealing or dragging an unsaved capture creates a file in the selected folder. Set a dismissal timer in Quick Access if desired. The Mac app does not monitor paste shortcuts.
+
+Recordings include the cursor and save as silent H.264 MP4 files in your captures folder, even when screenshot auto-save is off. Quitting finishes the file first. A window recording follows the window as it moves and ends if it closes or changes size. Areas larger than 4096 × 2304 pixels shrink to fit. Right-click the preview and choose **Open** to watch or trim it in your video player. The editor and background removal for recordings are only on Windows.
 
 ### Build on a Mac
 
@@ -57,7 +61,11 @@ bash macOS/build.sh
 open dist/CleanSnap-1.0.0-macos-universal.zip
 ```
 
-The script tests selection, markup and saved image files, builds both architectures, verifies the bundle signature before and after extraction and prints the ZIP checksum. Pass a version such as `v1.2.3` to build a versioned archive. For just the tests on a Mac, run `cat macOS/Sources/{CaptureModel,Markup}.swift macOS/Tests/main.swift | swift -`.
+The script tests selection, markup and saved image files, builds both architectures, verifies the bundle signature before and after extraction and prints the ZIP checksum. Pass a version such as `v1.2.3` to build a versioned archive.
+
+To sign and notarize with a Developer ID Application certificate in your keychain, set `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID` for an App Store Connect API key, then add `--notarize` after the version. GitHub Actions builds only the Windows files for a release. Once it has finished, add the notarized Mac ZIP from `dist` with `bash scripts/release-mac.sh v1.2.3`.
+
+For just the tests on a Mac, run `cat macOS/Sources/{CaptureModel,Markup}.swift macOS/Tests/main.swift | swift -`.
 
 ## Windows features
 

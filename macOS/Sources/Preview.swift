@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 @MainActor
@@ -6,6 +7,7 @@ final class Capture: NSObject {
     let label: String
     let source: CGImage
     let format: ImageExport
+    let movie: Bool
     private(set) var file: URL?
 
     init(_ cg: CGImage, jpeg: Bool) {
@@ -13,16 +15,27 @@ final class Capture: NSObject {
         format = jpeg ? .jpeg(92) : .png
         image = NSImage(cgImage: cg, size: CGSize(width: cg.width, height: cg.height))
         label = "\(Date().formatted(date: .omitted, time: .standard))  ·  \(cg.width) × \(cg.height)"
+        movie = false
     }
 
-    func copyImage() {
+    init(movie url: URL, poster: CGImage, length: String) {
+        source = poster
+        format = .png
+        image = NSImage(cgImage: poster, size: CGSize(width: poster.width, height: poster.height))
+        label = "\(Date().formatted(date: .omitted, time: .standard))  ·  Recording, \(length)"
+        movie = true
+        file = url
+    }
+
+    func copyToClipboard() {
         let board = NSPasteboard.general
         board.clearContents()
-        board.writeObjects([image])
+        if !movie { board.writeObjects([image]) } else if let file { board.writeObjects([file as NSURL]) }
     }
 
     func save(to folder: URL) throws -> URL {
         if let file, FileManager.default.fileExists(atPath: file.path) { return file }
+        if movie { throw CocoaError(.fileNoSuchFile) }
         let url = try Storage.save(format.encode(source), folder: folder, jpeg: format != .png)
         file = url
         return url
@@ -39,15 +52,29 @@ final class Previews: NSObject, NSWindowDelegate {
 
     func add(_ image: CGImage) {
         let capture = Capture(image, jpeg: settings.jpeg)
+        if settings.autoCopy { capture.copyToClipboard() }
+        show(capture)
+        if settings.autoSave { _ = file(for: capture) }
+    }
+
+    func add(movie file: URL) async throws {
+        let asset = AVURLAsset(url: file)
+        let poster = try await AVAssetImageGenerator(asset: asset).image(at: .zero).image
+        let length = Duration.seconds(try await asset.load(.duration).seconds).formatted(.time(pattern: .minuteSecond))
+        show(Capture(movie: file, poster: poster, length: length), badge: length)
+    }
+
+    private func show(_ capture: Capture, badge: String? = nil) {
         recent.insert(capture, at: 0)
         recent = Array(recent.prefix(10))
-        if settings.autoCopy { capture.copyImage() }
         let panel = makePanel(size: fit(image: capture.image, inside: CGSize(width: 210, height: 130)))
         let size = panel.frame.size
         let card = Card(frame: CGRect(origin: .zero, size: size))
         card.image = capture.image
         card.imageScaling = .scaleProportionallyUpOrDown
-        card.toolTip = "Scroll to resize preview • Click to copy • Drag into apps • ⌘-drag to pin • Right-click for more"
+        card.toolTip = "Scroll to resize preview • Click to copy • Drag into apps"
+            + (capture.movie ? "" : " • ⌘-drag to pin") + " • Right-click for more"
+        card.badge = badge
         card.wantsLayer = true
         card.layer?.cornerRadius = 8
         card.layer?.masksToBounds = true
@@ -56,14 +83,14 @@ final class Previews: NSObject, NSWindowDelegate {
         card.menu = actions(for: capture, preview: true)
         card.corner = { [weak self] in self?.settings.corner ?? .bottomLeft }
         card.file = { [weak self] in self?.file(for: capture) }
-        card.pin = { [weak self] point in self?.pin(capture, at: point) }
+        if !capture.movie { card.pin = { [weak self] point in self?.pin(capture, at: point) } }
         card.resize = { [weak self, weak panel] scale in
             panel?.setContentSize(CGSize(width: max(44, (size.width * scale).rounded()),
                                          height: max(44, (size.height * scale).rounded())))
             self?.arrange()
         }
         card.dismiss = { [weak self] in self?.dismiss(capture) }
-        card.copyCapture = { capture.copyImage() }
+        card.copyCapture = { capture.copyToClipboard() }
         panel.contentView = card
         cards.insert(panel, at: 0)
         if cards.count > 4 { cards.removeLast().orderOut(nil) }
@@ -74,7 +101,6 @@ final class Previews: NSObject, NSWindowDelegate {
                 card?.dismissIfIdle()
             }
         }
-        if settings.autoSave { _ = file(for: capture) }
     }
 
     private func makePanel(size: CGSize) -> KeyPanel {
@@ -126,11 +152,16 @@ final class Previews: NSObject, NSWindowDelegate {
             action.target = self
             action.representedObject = capture
         }
-        item("Copy Image", #selector(copyItem))
-        item("Mark Up & Export…", #selector(editItem))
-        item("Save", #selector(saveItem))
+        if capture.movie {
+            item("Open", #selector(openItem))
+            item("Copy File", #selector(copyItem))
+        } else {
+            item("Copy Image", #selector(copyItem))
+            item("Mark Up & Export…", #selector(editItem))
+            item("Save", #selector(saveItem))
+        }
         item("Show in Finder", #selector(revealItem))
-        if !pinned { item("Pin to Screen", #selector(pinItem)) }
+        if !pinned && !capture.movie { item("Pin to Screen", #selector(pinItem)) }
         if preview { item("Dismiss", #selector(dismissItem)) }
         return menu
     }
@@ -158,7 +189,10 @@ final class Previews: NSObject, NSWindowDelegate {
         editors = editors.filter { $0.value !== window }
     }
 
-    @objc private func copyItem(_ item: NSMenuItem) { (item.representedObject as? Capture)?.copyImage() }
+    @objc private func copyItem(_ item: NSMenuItem) { (item.representedObject as? Capture)?.copyToClipboard() }
+    @objc private func openItem(_ item: NSMenuItem) {
+        if let capture = item.representedObject as? Capture, let url = file(for: capture) { NSWorkspace.shared.open(url) }
+    }
     @objc private func saveItem(_ item: NSMenuItem) {
         if let capture = item.representedObject as? Capture { _ = file(for: capture) }
     }
@@ -223,7 +257,8 @@ private final class Card: NSImageView, NSDraggingSource {
     var corner: () -> Corner = { .bottomLeft }
     var file: () -> URL? = { nil }
     var dismiss: () -> Void = {}
-    var pin: (CGPoint) -> Void = { _ in }
+    var pin: ((CGPoint) -> Void)?
+    var badge: String?
     var resize: (CGFloat) -> Void = { _ in }
     var copyCapture: () -> Void = {}
     private var start = CGPoint.zero
@@ -231,6 +266,18 @@ private final class Card: NSImageView, NSDraggingSource {
     private var swipe: CGFloat = 0
     private var zoom: CGFloat = 1
     private var dragMode: DragAction = .none
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard let badge else { return }
+        let text = NSAttributedString(string: badge, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold), .foregroundColor: NSColor.white])
+        let size = text.size()
+        let pill = CGRect(x: bounds.maxX - size.width - 18, y: bounds.minY + 6, width: size.width + 12, height: size.height + 4)
+        NSColor.black.withAlphaComponent(0.75).setFill()
+        NSBezierPath(roundedRect: pill, xRadius: 5, yRadius: 5).fill()
+        text.draw(at: CGPoint(x: pill.minX + 6, y: pill.minY + 2))
+    }
 
     func dismissIfIdle() {
         if dragMode == .none { dismiss() }
@@ -249,7 +296,7 @@ private final class Card: NSImageView, NSDraggingSource {
         let dx = p.x - start.x
         let dy = p.y - start.y
         if dragMode == .none {
-            let action = corner().dragAction(dx: dx, dy: dy, pinModifier: event.modifierFlags.contains(.command))
+            let action = corner().dragAction(dx: dx, dy: dy, pinModifier: pin != nil && event.modifierFlags.contains(.command))
             guard action != .none else { return }
             dragMode = action
             if action == .external {
@@ -291,7 +338,7 @@ private final class Card: NSImageView, NSDraggingSource {
             else { window?.setFrameOrigin(origin) }
         case .pin:
             if corner().dismisses(dx) { dismiss() }
-            else if hypot(dx, p.y - start.y) > 6 { pin(p) }
+            else if hypot(dx, p.y - start.y) > 6 { pin?(p) }
             else { window?.setFrameOrigin(origin) }
         case .none:
             copyCapture()

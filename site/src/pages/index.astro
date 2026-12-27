@@ -30,7 +30,7 @@ const app = {
 ---
 
 <Page
-  title={mac ? 'CleanSnap: free screenshots for Windows and Mac' : 'CleanSnap: free screenshots and screen recording for Windows'}
+  title={`CleanSnap: free screenshots and screen recording for Windows${mac ? ' and Mac' : ''}`}
   description={`A free, open-source screenshot tool for Windows ${mac ? 'and Mac' : '10 and 11'}. Drag a box, then copy it, save it, mark it up, pin it to your screen or drop it into another app. Try it on the page.`}
 >
   <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(app)} />
@@ -38,7 +38,7 @@ const app = {
     <Hero release={release} />
     <Corner />
     <Pinned />
-    <Windows mac={mac} />
+    <Windows />
     <Markup />
     <Recording mac={mac} />
     <Shortcuts mac={mac} />

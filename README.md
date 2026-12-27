@@ -39,7 +39,7 @@ CleanSnap runs locally on Windows and Mac. No accounts, uploads, or tracking.
 Press <kbd>Win + Shift + S</kbd> for a screenshot or <kbd>Win + Shift + 5</kbd> to record a silent MP4. Drag to select an area, or tap <kbd>Space</kbd> to capture a window, even if it’s partly covered.
 
 <strong id="macos">macOS</strong> · [Build with Xcode](docs/guide.md#build-on-a-mac)\
-Allow Screen Recording in System Settings. Press <kbd>Control + Option + S</kbd> and drag to capture an area. Command-drag the preview to pin it.<br clear="left"/>
+Allow Screen Recording in System Settings. Press <kbd>Control + Option + S</kbd> for a screenshot or <kbd>Control + Option + 5</kbd> to record a silent MP4. Drag to select an area, or tap <kbd>Space</kbd> to capture a window, even if it’s partly covered. Command-drag the preview to pin it.<br clear="left"/>
 
 [Remove the background](docs/guide.md#remove-a-background) from a screenshot on Windows or Mac, or from a recording on Windows. Touch up edges with the Erase and Restore brushes, then save a transparent PNG or MOV and keep the original.
 

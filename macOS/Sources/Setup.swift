@@ -5,13 +5,19 @@ final class HotKey {
     private var registration: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private var current: Shortcut?
+    private let id: EventHotKeyID
     var action: (() -> Void)?
 
-    init() {
+    init(id: UInt32) {
+        self.id = EventHotKeyID(signature: 0x43534E50, id: id)
         var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
             guard let context else { return OSStatus(eventNotHandledErr) }
             let key = Unmanaged<HotKey>.fromOpaque(context).takeUnretainedValue()
+            var pressed = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                              MemoryLayout<EventHotKeyID>.size, nil, &pressed)
+            guard pressed.id == key.id.id else { return OSStatus(eventNotHandledErr) }
             key.action?()
             return noErr
         }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler)
@@ -20,7 +26,6 @@ final class HotKey {
     func register(_ key: Shortcut) -> Bool {
         if current?.code == key.code && current?.modifiers == key.modifiers { return true }
         var next: EventHotKeyRef?
-        let id = EventHotKeyID(signature: 0x43534E50, id: 1)
         guard handler != nil, RegisterEventHotKey(key.code, key.modifiers, id, GetApplicationEventTarget(),
                                                 OptionBits(kEventHotKeyExclusive), &next) == noErr else { return false }
         if let registration { UnregisterEventHotKey(registration) }
@@ -139,7 +144,7 @@ struct SetupView: View {
     private var capture: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Screenshot shortcut").font(.system(size: 16, weight: .semibold))
-            hint("Press the shortcut or choose Capture Region from the CleanSnap menu bar icon. Then drag to select an area.")
+            hint("Press the shortcut or choose Capture Region from the CleanSnap menu bar icon. Then drag to select an area, or tap Space and click a window. To record instead, press \(Shortcut.record.label), and press it again to stop.")
             HStack(spacing: 6) {
                 Text(model.recording ? "Press shortcut…" : model.draft.shortcut.label)
                     .font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.snap)
@@ -156,7 +161,7 @@ struct SetupView: View {
                   systemImage: model.allowed ? "checkmark.circle.fill" : "lock")
                 .font(.system(size: 15, weight: .semibold))
             if !model.allowed {
-                hint("Turn on Screen Recording for CleanSnap in System Settings to take screenshots. Your captures stay on this Mac.")
+                hint("Turn on Screen Recording for CleanSnap in System Settings to take screenshots and record. Your captures stay on this Mac.")
                 Button(model.message.isEmpty ? "Open System Settings…" : "Retry access") { model.requestAccess() }
                     .padding(.top, 8)
             } else {
@@ -167,7 +172,7 @@ struct SetupView: View {
 
     private var storage: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Screenshots folder").font(.system(size: 16, weight: .semibold))
+            Text("Captures folder").font(.system(size: 16, weight: .semibold))
             HStack {
                 Image(systemName: "folder").foregroundStyle(Color.snap)
                 Text(model.draft.folder.path).lineLimit(2).truncationMode(.middle)
@@ -182,9 +187,9 @@ struct SetupView: View {
                 }
             }
             .padding(12).background(Color.ink, in: RoundedRectangle(cornerRadius: 8))
-            Toggle("Save each capture to this folder", isOn: $model.draft.autoSave)
-            Toggle("Copy each capture to the clipboard", isOn: $model.draft.autoCopy)
-            Picker("File format", selection: $model.draft.jpeg) {
+            Toggle("Save each screenshot to this folder", isOn: $model.draft.autoSave)
+            Toggle("Copy each screenshot to the clipboard", isOn: $model.draft.autoCopy)
+            Picker("Screenshot format", selection: $model.draft.jpeg) {
                 Text("PNG").tag(false)
                 Text("JPEG").tag(true)
             }.pickerStyle(.segmented).tint(Color(rgb: 0x0369a1))

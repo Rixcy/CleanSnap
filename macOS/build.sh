@@ -7,6 +7,14 @@ if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo "Expected a version such as v1.0.0" >&2
     exit 2
 fi
+notarize=${2:-}
+if [[ -n $notarize && $notarize != --notarize ]]; then
+    echo "Usage: macOS/build.sh [version] [--notarize]" >&2
+    exit 2
+fi
+if [[ $notarize ]]; then
+    : "${ASC_KEY_PATH:?}" "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}"
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -40,7 +48,17 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o "$contents/Resources/CleanSnap.icns"
 cp LICENSE Assets/SettingsHeader.png "$contents/Resources/"
-codesign --force --sign - "$app"
+if [[ $notarize ]]; then
+    codesign --force --options runtime --timestamp --sign "Developer ID Application" "$app"
+    ditto -c -k --keepParent "$app" "$work/notarize.zip"
+    # A rejected app has no ticket, so stapling is what fails the build.
+    xcrun notarytool submit "$work/notarize.zip" --wait \
+        --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID"
+    xcrun stapler staple "$app"
+    spctl --assess --type execute --verbose "$app"
+else
+    codesign --force --sign - "$app"
+fi
 codesign --verify --strict --all-architectures "$app"
 archive="CleanSnap-$version-macos-universal.zip"
 ditto -c -k --keepParent "$app" "$work/$archive"

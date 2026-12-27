@@ -43,17 +43,6 @@ const { release } = Astro.props;
           <a href={`${REPO}/blob/main/docs/guide.md#build-from-source`}>build it from source</a>.
         </p>
       </div>
-      {
-        release.mac && (
-          <div>
-            <h3>The Mac app does a bit less</h3>
-            <p>
-              It has the magnifier, the previews, the pins and the screenshot editor, but it can’t pick windows or record. It isn’t notarized by
-              Apple, so macOS blocks it the first time. <a href="https://support.apple.com/en-us/102445">Apple shows how to open it anyway</a>.
-            </p>
-          </div>
-        )
-      }
       <div>
         <h3>It never goes online</h3>
         <p>

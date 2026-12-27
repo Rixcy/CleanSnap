@@ -33,6 +33,8 @@ struct Shortcut: Codable, Equatable {
     var code: UInt32 = 1
     var modifiers: UInt32 = 0x1800 // Carbon controlKey | optionKey
     var label = "Control + Option + S"
+
+    static let record = Shortcut(code: 23, label: "Control + Option + 5")
 }
 
 struct Settings: Codable {
@@ -98,8 +100,43 @@ struct Selection {
     }
 }
 
+/// Space moves a drag. Tapped, or pressed before a drag, it switches between areas and windows.
+struct SelectionMode {
+    private(set) var picking = false
+    private(set) var moving = false
+    private var moved = false
+
+    mutating func pressSpace(dragging: Bool) {
+        if dragging { moving = true; moved = false } else { picking.toggle() }
+    }
+    mutating func pointerMoved() { if moving { moved = true } }
+    mutating func releaseSpace() {
+        if moving && !moved { picking = true }
+        moving = false
+    }
+}
+
+/// H.264 needs even dimensions, and Macs encode it up to 4096 × 2304. Larger captures shrink to fit.
+/// Small and odd ones are padded, without reading outside the selection.
+struct RecordingLayout {
+    let content: CGSize
+    let frame: CGSize
+
+    init(source: CGSize) {
+        let scale = min(1, 4096 / max(source.width, source.height), 2304 / min(source.width, source.height))
+        content = CGSize(width: (source.width * scale).rounded(), height: (source.height * scale).rounded())
+        func pad(_ length: CGFloat) -> CGFloat { max(64, (length / 2).rounded(.up) * 2) }
+        frame = CGSize(width: pad(content.width), height: pad(content.height))
+    }
+}
+
 enum Storage {
     static func save(_ data: Data, folder: URL, jpeg: Bool, date: Date = Date()) throws -> URL {
+        try place(in: folder, extension: jpeg ? "jpg" : "png", date: date) { try data.write(to: $0, options: .withoutOverwriting) }
+    }
+
+    /// Finds a free name for a capture. `write` must fail rather than replace a file.
+    static func place(in folder: URL, extension type: String, date: Date = Date(), write: (URL) throws -> Void) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -108,9 +145,9 @@ enum Storage {
         var index = 0
         while true {
             let name = index == 0 ? base : "\(base) (\(index))"
-            let url = folder.appendingPathComponent(name).appendingPathExtension(jpeg ? "jpg" : "png")
+            let url = folder.appendingPathComponent(name).appendingPathExtension(type)
             do {
-                try data.write(to: url, options: .withoutOverwriting)
+                try write(url)
                 return url
             } catch let error as NSError
                 where error.domain == NSCocoaErrorDomain && error.code == NSFileWriteFileExistsError {

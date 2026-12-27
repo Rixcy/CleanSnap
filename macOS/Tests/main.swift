@@ -28,6 +28,27 @@ assert(Corner.bottomLeft.dragAction(dx: 12, dy: 8, pinModifier: true) == .pin)
 assert(Corner.bottomRight.dragAction(dx: -12, dy: 4, pinModifier: false) == .external)
 assert(Corner.bottomRight.dragAction(dx: 12, dy: 2, pinModifier: false) == .swipe)
 assert(Corner.bottomRight.dragAction(dx: -12, dy: 4, pinModifier: true) == .pin)
+// Space held through a drag moves it. A tap switches to windows, and a second tap goes back.
+var mode = SelectionMode()
+mode.pressSpace(dragging: true)
+mode.pointerMoved()
+assert(mode.moving && !mode.picking)
+mode.releaseSpace()
+assert(!mode.moving && !mode.picking)
+mode.pressSpace(dragging: true)
+mode.releaseSpace()
+assert(mode.picking && !mode.moving)
+mode.pressSpace(dragging: false)
+mode.releaseSpace()
+assert(!mode.picking)
+for (source, content, frame) in [
+    ((641, 480), (641, 480), (642, 480)), ((3, 200), (3, 200), (64, 200)),
+    ((6016, 3384), (4096, 2304), (4096, 2304)), ((1440, 5120), (1152, 4096), (1152, 4096))
+] {
+    let layout = RecordingLayout(source: CGSize(width: source.0, height: source.1))
+    assert(layout.content == CGSize(width: content.0, height: content.1))
+    assert(layout.frame == CGSize(width: frame.0, height: frame.1))
+}
 let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 defer { try? FileManager.default.removeItem(at: folder) }
 let now = Date()

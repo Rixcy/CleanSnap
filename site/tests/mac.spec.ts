@@ -4,15 +4,13 @@ import { release } from './releases.mjs';
 
 // These run on a copy of the site built for a release that has a Mac app.
 
-test('offers the Mac app beside the Windows one, and says what it leaves out', async ({ page }) => {
+test('offers the Mac app beside the Windows one, and its recording keys', async ({ page }) => {
   await page.route(LATEST, (route) => route.fulfill({ json: release('2.1.0'), headers: { 'access-control-allow-origin': '*' } }));
   await page.goto('/');
   await expect(page.locator('[data-hero]')).toContainText('a free screenshot tool for Windows and Mac.');
   await expect(page.getByRole('link', { name: 'Download for Windows' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download for Mac' })).toBeHidden();
-  for (const limit of ['Only the Windows app does this.', 'The Mac app doesn’t record.', 'it can’t pick windows or record']) {
-    await expect(page.locator('main')).toContainText(limit);
-  }
+  await expect(page.locator('main')).toContainText('On a Mac, press Control + Option + 5.');
 
   const button = page.getByRole('link', { name: 'Mac app 2.3 MB' });
   await expect(button).toHaveAttribute('href', /\/v2\.0\.0\/CleanSnap-2\.0\.0-macos-universal\.zip$/);

@@ -18,10 +18,10 @@ const { mac } = Astro.props;
       <p class="lede">
         Drag out an area, or tap Space and pick a window, and it starts. The same keys stop it, or click the tray icon,
         which turns red so you don’t forget. You get an MP4 in the folder with your screenshots. The cursor is in the video. Sound isn’t.
-        {mac && 'The Mac app doesn’t record.'}
+        {mac && <>On a Mac, press <span class="whole">Control + Option + 5</span>.</>}
       </p>
       <p class="lede">
-        When you stop, the recording opens in an editor. Trim the ends, draw on it, or take the background out and get a
+        {mac ? 'On Windows, the recording opens in an editor when you stop.' : 'When you stop, the recording opens in an editor.'} Trim the ends, draw on it, or take the background out and get a
         transparent MOV. You save a copy, so the first MP4 stays as it was.
       </p>
     </div>
@@ -57,6 +57,10 @@ const { mac } = Astro.props;
 
   .lede {
     max-width: 31em;
+  }
+
+  .whole {
+    white-space: nowrap;
   }
 
   .walk {
