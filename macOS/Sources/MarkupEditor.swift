@@ -269,12 +269,12 @@ struct MarkupEditor: View {
             ForEach(choices, id: \.self) { option in
                 let selected = option == format
                 Button { if cutout == nil { preferredFormat = option }; message = nil } label: {
-                    VStack(spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(cutout == nil ? option.label : "Transparent PNG").fontWeight(.semibold)
                         Text(encodings[option].map { ByteCountFormatter.string(fromByteCount: Int64($0.count), countStyle: .file) } ?? "…")
                             .font(.system(size: 12))
                     }
-                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .frame(maxWidth: .infinity, minHeight: 33)
                     .foregroundStyle(selected ? Color.snap : Color.white)
                     .background(selected ? Color(rgb: 0x123655) : Color(rgb: 0x111c30), in: RoundedRectangle(cornerRadius: 7))
                     .overlay(RoundedRectangle(cornerRadius: 7).stroke(selected ? Color.snap : Color(rgb: 0x334155)))

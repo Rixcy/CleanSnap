@@ -171,7 +171,7 @@
                 <Button x:Name="SetEnd" Content="Set end" Margin="6,0" ToolTip="End at the playhead" Click="SetEnd_Click"/>
                 <Button x:Name="Reset" Content="Reset trim" Click="Reset_Click"/>
             </StackPanel>
-            <ListBox x:Name="Formats" Height="56" SelectionChanged="Formats_Changed"
+            <ListBox x:Name="Formats" SelectionChanged="Formats_Changed"
                      AutomationProperties.Name="Export format and file size">
                 <ListBox.Template>
                     <ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate>
@@ -188,9 +188,9 @@
                                 <ControlTemplate TargetType="ListBoxItem">
                                     <Border x:Name="Card" Background="#111C30" BorderBrush="#334155" BorderThickness="1"
                                             CornerRadius="7" Margin="0,0,6,0" Padding="4,6">
-                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                            <TextBlock Text="{Binding Format}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                                            <TextBlock x:Name="ByteSize" Text="{Binding Size}" Margin="0,2,0,0" FontSize="12" HorizontalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding Format}" FontWeight="SemiBold"/>
+                                            <TextBlock x:Name="ByteSize" Text="{Binding Size}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Bottom"/>
                                         </StackPanel>
                                     </Border>
                                     <ControlTemplate.Triggers>
