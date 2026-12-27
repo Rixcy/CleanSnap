@@ -32,8 +32,8 @@ Windows uses a built-in model. If CleanSnap asks for the [Microsoft Visual C++ x
 CleanSnap runs in the menu bar on macOS 14 or later. One universal app supports Apple silicon and Intel.
 
 1. [Build the ZIP on a Mac](#build-on-a-mac) or download `CleanSnap-x.x.x-macos-universal.zip` if it’s available in the [latest release](https://github.com/Rixcy/CleanSnap/releases/latest). For downloads, compare `shasum -a 256` on the ZIP with the release’s `SHA256SUMS.txt`.
-2. Unzip, move CleanSnap to Applications and launch it. Releases after 1.0.5 are signed and notarized by Apple. macOS may block earlier ones and your own builds the first time. See [Apple's guidance on opening apps](https://support.apple.com/en-us/102445).
-3. Allow CleanSnap under **System Settings → Privacy & Security → Screen Recording** (also called **Screen & System Audio Recording**). Retry in setup or quit and reopen if prompted. Updating from 1.0.5 or earlier needs fresh consent, because the app’s signature changed.
+2. Unzip, move CleanSnap to Applications and launch it. Releases after 1.0.6 are signed and notarized by Apple. macOS may block earlier ones and your own builds the first time. See [Apple's guidance on opening apps](https://support.apple.com/en-us/102445).
+3. Allow CleanSnap under **System Settings → Privacy & Security → Screen Recording** (also called **Screen & System Audio Recording**). Retry in setup or quit and reopen if prompted. Updating from 1.0.6 or earlier needs fresh consent, because the app’s signature changed.
 4. Choose a shortcut, folder, file format, preview corner and login preference. The defaults copy each screenshot and save a PNG in **Pictures → CleanSnap**. Reopen **Settings** from the menu bar to change these choices.
 
 | Action | Mac controls |
