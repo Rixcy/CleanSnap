@@ -1,6 +1,6 @@
 # CleanSnap guide
 
-[Mark up a screenshot](#mark-up-a-screenshot) · [macOS](#macos) · [Windows setup](#download--install) · [Edit a recording](#edit-a-recording) · [Windows shortcuts](#windows-shortcuts--gestures) · [Build on Windows](#build-from-source)
+[Mark up a screenshot](#mark-up-a-screenshot) · [Remove a background](#remove-a-background) · [macOS](#macos) · [Windows setup](#download--install) · [Edit a recording](#edit-a-recording) · [Windows shortcuts](#windows-shortcuts--gestures) · [Build on Windows](#build-from-source)
 
 ## Mark up a screenshot
 
@@ -9,6 +9,23 @@ On Windows or Mac, right-click a screenshot preview or pin and choose **Mark Up 
 1. Choose a color. Drag with **Pen** to draw or **Circle** to outline an area. For **Text**, type a label, then click where you want it. **Undo** removes the last mark.
 2. Compare PNG with JPEG at 92%, 70% and 45% quality. Each size comes from encoding the current image, including its marks. Select a format to see the exact byte count. You can skip drawing and just compare sizes.
 3. Choose **Save a copy…**. CleanSnap writes the selected bytes at the original pixel dimensions, leaving the capture and your auto-save preferences alone.
+
+## Remove a background
+
+Open **Mark Up & Export…** for a screenshot on Windows or Mac, or stop a [Windows recording](#edit-a-recording) to open the video editor. Choose **Remove background**. The checkerboard shows which areas will be transparent. For best results, capture a clear subject that stands out from its surroundings.
+
+Use the **Edge brush** to clean up the cutout. Adjust **Size** in pixels, then click or drag with **Erase** to clear leftover background or **Restore** to bring back original detail. Your annotations stay on top. With either brush selected, **Undo** (Ctrl+Z on Windows, ⌘Z on Mac) removes the last brush stroke visible here. Select a drawing tool to undo a mark instead.
+
+For fine edges, use **+** and **−** to zoom up to 16×, or scroll over the detail on Windows or pinch on Mac. Choose **Pan** and drag to move around. To pan without switching brushes, hold Alt on Windows or Option on Mac while dragging. **Fit** shows the whole image again. Zoom changes only the preview: brush size stays in original pixels and the saved copy keeps the full frame.
+
+For video, pause on the frame you want to fix. **This frame** is selected by default. Choose **All frames** before brushing to fix the same spot throughout the recording. The brush stays in place, so use **This frame** for moving edges. Trimming keeps each touch-up on its original frame.
+
+Choose **Save a copy…** to keep the cutout, or **Restore background** to return to the original background and format. Both options keep your marks and trim. Removing the background again in the same editor brings back your brush strokes. Processing stays on your device and never changes the original file.
+
+- Screenshots save as transparent PNGs at the original dimensions. JPEG cannot store transparency.
+- Recordings save as silent MOV files with transparent PNG frames. The preview may skip frames, but export processes the whole selection at 24 fps. Trim first to save time and disk space, or choose **Cancel** during export. Use an editor that supports PNG video in MOV to see the transparency.
+
+Windows uses a built-in model. If CleanSnap asks for the [Microsoft Visual C++ x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe), install it and restart CleanSnap. The Mac app uses Apple Vision.
 
 ## macOS
 
@@ -27,6 +44,7 @@ CleanSnap runs in the menu bar on macOS 14 or later. One universal app supports 
 | Use a preview | Scroll up or down over a preview to make it larger or smaller. Click to copy, swipe toward the edge to dismiss, drag inward into another app or Command-drag to pin. Right-click to save or reveal in Finder. |
 | Use a pin | Drag to move, scroll to zoom, Option-drag to pan and Shift-scroll to change opacity. Double-click toggles zoom. Press Escape or right-click and choose **Close Pin**. |
 | Edit a screenshot | [Mark Up & Export](#mark-up-a-screenshot). Command + Z undoes a mark. Command + S saves a copy. |
+| Inspect a cutout | Pinch or press `⌘=` / `⌘−` to zoom. Option-drag to pan. Press `⌘0` to fit. |
 
 **Recent Captures** holds the last ten images for this session. Dismissing a preview keeps its file. Saving, revealing or dragging an unsaved capture creates a file in the selected folder. Set a dismissal timer in Quick Access if desired. The Mac app does not monitor paste shortcuts.
 
@@ -62,7 +80,7 @@ When you stop recording, CleanSnap saves the original MP4 and opens it in the ed
 
 1. Click the timeline or drag the playhead to the first moment to keep and choose **Set start**. Move to the last moment and choose **Set end**. **Reset trim** restores the full duration.
 2. Use **Play** or Space to preview the selection. Draw with **Pen**, **Circle** or **Text**. Marks stay visible throughout the selected clip. **Undo** removes the last mark without changing the trim.
-3. Choose **Save a copy…** to write a new MP4 with the marks in the video. Close the editor without saving to keep only the original.
+3. Choose **Save a copy…** to write an MP4, or [remove the background](#remove-a-background) first to save a transparent MOV. Close the editor without saving to keep only the original.
 
 ### Quick Access Overlay
 - **Pick any corner** — dock previews in **Bottom-Left**, **Bottom-Right**, **Top-Left**, or **Top-Right** from Settings or the system tray menu, stacking up to 4 recent captures cleanly.
@@ -97,6 +115,7 @@ When you stop recording, CleanSnap saves the original MP4 and opens it in the ed
 | **Global** | Start region capture | `Win + Shift + S` *(customizable)* or left-click tray icon |
 | **Global** | Select a recording area / stop and save | `Win + Shift + 5` |
 | **Editor** | Undo a mark / save a copy | `Ctrl + Z` / `Ctrl + S` |
+| **Cutout** | Zoom in or out / pan / fit | `Mouse wheel` or `Ctrl + =` and `Ctrl + -` / `Alt + Drag` / `Ctrl + 0` |
 | **Video editor** | Play or pause | `Space` |
 | **Screenshot or video** | Switch between region and window selection | Tap `Space`, then click a highlighted window or drag a region |
 | **Region Capture** | Reposition selection while dragging | Hold `Space` and move the mouse |
@@ -135,6 +154,8 @@ For macOS, see [Mac installation](#macos). For Windows, grab the latest release 
 - Windows 10 version 2004 or later, or Windows 11 (x64)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
+The first build downloads the [Silueta model](../Assets/silueta.LICENSE) (44 MB) from the rembg GitHub release into `obj/silueta.onnx`. The build verifies its SHA-256 checksum and embeds it in the app. No model download is needed at runtime.
+
 ```powershell
 git clone https://github.com/Rixcy/CleanSnap.git
 cd CleanSnap
@@ -154,7 +175,7 @@ This builds the checkout into `%LOCALAPPDATA%\CleanSnap\builds` and starts the n
 
 ### Capture checks
 
-Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, padding, trim and Deskflow checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and handing over to an update, clicks a preview card (windows appear briefly) and runs the export checks. Use `dotnet run --project Tests/CaptureTests.csproj -- --editor` to check just the exported images and MP4. It records a synthetic clip, trims it, saves a marked copy and decodes frames to check the video and the overlay.
+Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, padding, trim and Deskflow checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and handing over to an update, clicks a preview card (windows appear briefly) and runs the export checks. Use `dotnet run --project Tests/CaptureTests.csproj -- --editor` to check image and video exports. It reopens a transparent screenshot and checks a moving subject, trim and stationary marks in MP4 and transparent MOV copies.
 
 ### Publish a self-contained single-file executable
 ```powershell

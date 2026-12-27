@@ -41,6 +41,8 @@ Press <kbd>Win + Shift + S</kbd> for a screenshot or <kbd>Win + Shift + 5</kbd> 
 <strong id="macos">macOS</strong> · [Build with Xcode](docs/guide.md#build-on-a-mac)\
 Allow Screen Recording in System Settings. Press <kbd>Control + Option + S</kbd> and drag to capture an area. Command-drag the preview to pin it.<br clear="left"/>
 
+[Remove the background](docs/guide.md#remove-a-background) from a screenshot on Windows or Mac, or from a recording on Windows. Touch up edges with the Erase and Restore brushes, then save a transparent PNG or MOV and keep the original.
+
 CleanSnap makes affected [Deskflow Mac image copies](https://github.com/deskflow/deskflow/issues/10368) pasteable on Windows when the clipboard contains only a Deskflow-marked image. If you copy something while a screenshot saves, the newer copy takes priority.
 
 ---

@@ -60,6 +60,11 @@ var range = new ClipRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(6));
 Check(range.IsValid(duration) && range.Length == TimeSpan.FromSeconds(4), "trim both ends");
 Check(range.PlayFrom(TimeSpan.Zero) == range.Start && range.PlayFrom(range.End) == range.Start
     && range.PlayFrom(TimeSpan.FromSeconds(4)) == TimeSpan.FromSeconds(4), "play only inside the selected interval");
+Check(range.SourceFrames(duration) == (48, 96) && range.FrameAt(range.End, duration) == 143
+    && range.FrameAt(TimeSpan.FromSeconds(7), duration) == 168, "brush the last included frame at the trim end and seek beyond it");
+var trimmed = new ClipRange(TimeSpan.FromMilliseconds(510), TimeSpan.FromMilliseconds(1030));
+Check(trimmed.SourceFrames(duration) == (12, 12) && trimmed.FrameAt(trimmed.Start, duration) == 12
+    && trimmed.FrameAt(trimmed.End, duration) == 23, "preview the same source frames as a fractional-frame export");
 Check(!new ClipRange(-duration, range.End).IsValid(duration) && !new ClipRange(range.End, range.Start).IsValid(duration)
     && !new ClipRange(range.Start, duration + TimeSpan.FromTicks(1)).IsValid(duration), "reject out-of-bounds trims");
 Check(!new ClipRange(TimeSpan.Zero, TimeSpan.FromMilliseconds(41)).IsValid(duration)

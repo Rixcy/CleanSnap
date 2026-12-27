@@ -25,6 +25,27 @@
     <Resource Include="Assets\CleanSnap.ico" />
     <Resource Include="Assets\CleanSnap.png" />
     <Resource Include="Assets\SettingsHeader.png" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" GeneratePathProperty="true" />
+    <EmbeddedResource Include="$(BaseIntermediateOutputPath)silueta.onnx" LogicalName="silueta.onnx" />
+    <EmbeddedResource Include="Assets\silueta.LICENSE" />
+    <EmbeddedResource Include="$(PkgMicrosoft_ML_OnnxRuntime)\LICENSE" LogicalName="OnnxRuntime.LICENSE" />
+    <EmbeddedResource Include="$(PkgMicrosoft_ML_OnnxRuntime)\ThirdPartyNotices.txt" LogicalName="OnnxRuntime.ThirdPartyNotices.txt" />
   </ItemGroup>
+
+  <!-- Cache the model at build time. The installed app never needs to download it. -->
+  <Target Name="GetBackgroundModel" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <DownloadFile SourceUrl="https://github.com/danielgatis/rembg/releases/download/v0.0.0/silueta.onnx"
+                  DestinationFolder="$(BaseIntermediateOutputPath)" DestinationFileName="silueta.onnx"
+                  Condition="!Exists('$(BaseIntermediateOutputPath)silueta.onnx')" />
+    <VerifyFileHash File="$(BaseIntermediateOutputPath)silueta.onnx" Algorithm="SHA256"
+                    Hash="75da6c8d2f8096ec743d071951be73b4a8bc7b3e51d9a6625d63644f90ffeedb" />
+  </Target>
+
+  <!-- Only the runtime DLLs are needed, not the C++ linker inputs. -->
+  <Target Name="ExcludeOnnxImportLibraries" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="$(PkgMicrosoft_ML_OnnxRuntime)\runtimes\**\*.lib" />
+    </ItemGroup>
+  </Target>
 
 </Project>

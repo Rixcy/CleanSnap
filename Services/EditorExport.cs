@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows.Media.Imaging;
 using CleanSnap.Models;
 using Windows.Foundation;
 using Windows.Media.Editing;
@@ -13,19 +14,55 @@ internal static class EditorExport
         WriteCopyAsync(path, token, temp => File.WriteAllBytesAsync(temp, image.Bytes, token));
 
     public static Task SaveClipAsync(MediaClip original, ClipRange range, CaptureResult? marks,
-        string path, CancellationToken token, IProgress<double>? progress = null) =>
+        BackgroundRemover? remover, IReadOnlyList<EdgeStroke> strokes, string path, CancellationToken token,
+        IProgress<double>? progress = null) =>
         WriteCopyAsync(path, token, async temp =>
         {
             if (!range.IsValid(original.OriginalDuration))
                 throw new ArgumentException("Keep at least one frame of the recording.");
 
-            // Every export starts from the untrimmed clip, including after a cancelled save.
+            // Cutout preview and export sample the same frames on the original timeline.
             var clip = original.Clone();
-            clip.TrimTimeFromStart = range.Start;
-            clip.TrimTimeFromEnd = original.OriginalDuration - range.End;
+            if (remover == null)
+            {
+                clip.TrimTimeFromStart = range.Start;
+                clip.TrimTimeFromEnd = original.OriginalDuration - range.End;
+            }
             var source = clip.GetVideoEncodingProperties();
             var composition = new MediaComposition();
             composition.Clips.Add(clip);
+
+            if (remover != null)
+            {
+                // MP4/H.264 has no alpha. Segment every source frame before adding the ink.
+                var (first, frames) = range.SourceFrames(original.OriginalDuration);
+                await Task.Run(async () =>
+                {
+                    int width = (int)source.Width, height = (int)source.Height;
+                    byte[]? ink = null;
+                    if (marks != null)
+                    {
+                        ink = new byte[checked(width * height * 4)];
+                        marks.Image.CopyPixels(ink, width * 4, 0);
+                    }
+                    using var stream = File.OpenWrite(temp);
+                    var movie = new PngMovie(stream);
+                    bool hasSubject = false;
+                    for (int i = 0; i < frames; i++)
+                    {
+                        int index = first + i;
+                        var frame = await ReadFrameAsync(composition, index, token);
+                        var result = remover.Remove(frame);
+                        hasSubject |= result.HasSubject || strokes.Any(s => s.Restore && s.AppliesTo(index));
+                        token.ThrowIfCancellationRequested();
+                        movie.AddFrame(new CaptureResult { Image = result.Render(strokes, index, ink) }.Png);
+                        progress?.Report(100.0 * (i + 1) / frames);
+                    }
+                    if (!hasSubject) throw new InvalidOperationException("No subject found in the selection. Try a closer capture.");
+                    movie.Finish(width, height);
+                }, token);
+                return;
+            }
 
             string? overlay = null;
             try
@@ -55,6 +92,20 @@ internal static class EditorExport
                 ScreenshotStorageService.TryDeleteFile(overlay);
             }
         });
+
+    internal static async Task<BitmapSource> ReadFrameAsync(MediaComposition composition, int index, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var size = composition.Clips[0].GetVideoEncodingProperties();
+        int width = (int)size.Width, height = (int)size.Height;
+        var position = TimeSpan.FromSeconds((double)index / RecordingLayout.FramesPerSecond);
+        using var frame = await composition.GetThumbnailAsync(position, width, height, VideoFramePrecision.NearestFrame).AsTask(token);
+        using var stream = frame.AsStreamForRead();
+        var image = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        if (image.PixelWidth != width || image.PixelHeight != height)
+            throw new InvalidOperationException("Windows could not read the full recording frame.");
+        return image;
+    }
 
     // Stage beside the destination. A cancellation, codec error or name collision never
     // leaves a partial export at the chosen path or replaces the original capture.

@@ -46,6 +46,20 @@ print("Passed selection, nudging, corner gestures, file collisions, formats and 
 #if canImport(SwiftUI)
 import SwiftUI
 
+// Start letterboxed. Enlarging around a point keeps it under the pointer even
+// as the image grows to fill the width. A pan cannot reveal empty margins.
+var viewport = MarkupViewport(pixels: CGSize(width: 640, height: 480))
+viewport.resize(CGSize(width: 500, height: 240))
+assert(viewport.pixel(CGPoint(x: 80, y: 180)) == CGPoint(x: 160, y: 360))
+viewport.magnify(to: 4, around: UnitPoint(x: 0.25, y: 0.75))
+assert(viewport.pixel(CGPoint(x: 170, y: 180)) == CGPoint(x: 160, y: 360))
+viewport.move(to: CGSize(width: -130, height: 900))
+assert(viewport.pixel(CGPoint(x: 100, y: 66)) == CGPoint(x: 310, y: 33))
+viewport.resize(CGSize(width: 250, height: 120))
+assert(viewport.pixel(CGPoint(x: 50, y: 33)) == CGPoint(x: 310, y: 33))
+viewport.magnify(to: 1)
+assert(viewport.imageRect == CGRect(x: 0, y: 0, width: 160, height: 120))
+
 let canvas = CGContext(data: nil, width: 317, height: 183, bitsPerComponent: 8, bytesPerRow: 0,
                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 canvas.setFillColor(CGColor(gray: 1, alpha: 1))
@@ -76,4 +90,28 @@ let undone = Markup(image: source, marks: []).pixels!
 let original = try ImageExport.png.encode(undone)
 assert(NSBitmapImageRep(data: original)!.colorAt(x: 50, y: 20)!.usingColorSpace(.sRGB)!.greenComponent > 0.95)
 print("Reopened the measured PNG and JPEG copies, checked mark placement and the unmarked source")
+
+// Use a known cutout so this check does not depend on which subjects the installed Vision model detects.
+canvas.clear(CGRect(x: 0, y: 0, width: 317, height: 183))
+canvas.fillEllipse(in: CGRect(x: 130, y: 60, width: 80, height: 80))
+var erase = Path()
+erase.move(to: CGPoint(x: 120, y: 64))
+erase.addLine(to: CGPoint(x: 200, y: 64))
+var dab = Path()
+dab.move(to: CGPoint(x: 175, y: 64))
+dab.addLine(to: CGPoint(x: 175, y: 64))
+let cutout = Markup(image: source, marks: [
+    .stroke(line, .red), .edge(line, diameter: 12, restore: false),
+    .edge(erase, diameter: 12, restore: false), .edge(dab, diameter: 6, restore: true)
+], cutout: canvas.makeImage()!).pixels!
+let transparent = try await ImageExport.measure(cutout, formats: [.png])
+let reopened = NSBitmapImageRep(data: transparent[.png]!)!
+assert(transparent.count == 1 && reopened.pixelsWide == 317 && reopened.pixelsHigh == 183)
+assert(reopened.colorAt(x: 20, y: 80)!.alphaComponent == 0)
+assert(reopened.colorAt(x: 150, y: 80)!.alphaComponent == 1)
+assert(reopened.colorAt(x: 50, y: 20)!.alphaComponent == 1)
+assert(reopened.colorAt(x: 158, y: 64)!.alphaComponent == 0)
+assert(reopened.colorAt(x: 175, y: 64)!.alphaComponent == 1)
+assert(reopened.colorAt(x: 158, y: 119)!.alphaComponent == 1)
+print("Reopened a transparent PNG with an erased stroke, a restored dab and intact ink")
 #endif

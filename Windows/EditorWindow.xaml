@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="CleanSnap · Mark Up &amp; Export" Icon="pack://application:,,,/CleanSnap;component/Assets/CleanSnap.ico"
-        Width="860" Height="640" MinWidth="660" MinHeight="380" WindowStartupLocation="CenterScreen"
+        Width="860" Height="640" MinWidth="730" MinHeight="380" WindowStartupLocation="CenterScreen"
         Background="#0B1120" Foreground="#F8FAFC" FontFamily="Segoe UI" FontSize="13"
         Topmost="{Binding IsActive, RelativeSource={RelativeSource Self}}"
         PreviewKeyDown="Window_PreviewKeyDown">
@@ -31,9 +31,7 @@
             </Setter>
         </Style>
         <Style TargetType="Button" BasedOn="{StaticResource Action}"/>
-        <Style TargetType="RadioButton" BasedOn="{StaticResource Action}">
-            <Setter Property="Margin" Value="0,0,5,0"/>
-            <Setter Property="GroupName" Value="Tool"/>
+        <Style TargetType="ToggleButton" BasedOn="{StaticResource Action}">
             <Style.Triggers>
                 <Trigger Property="IsChecked" Value="True">
                     <Setter Property="Background" Value="#123655"/>
@@ -41,6 +39,10 @@
                     <Setter Property="Foreground" Value="#7DD3FC"/>
                 </Trigger>
             </Style.Triggers>
+        </Style>
+        <Style TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="Margin" Value="0,0,5,0"/>
+            <Setter Property="GroupName" Value="Tool"/>
         </Style>
         <Style x:Key="Swatch" TargetType="RadioButton">
             <Setter Property="Cursor" Value="Hand"/>
@@ -81,7 +83,20 @@
                 <RadioButton Style="{StaticResource Swatch}" Background="#29B6FF" ToolTip="Blue" AutomationProperties.Name="Blue"/>
                 <RadioButton Style="{StaticResource Swatch}" Background="White" ToolTip="White" AutomationProperties.Name="White"/>
             </StackPanel>
-            <Button x:Name="Undo" Content="Undo" IsEnabled="False" ToolTip="Undo last mark (Ctrl+Z)" Click="Undo_Click"/>
+            <Button x:Name="Undo" Content="Undo" IsEnabled="False" Click="Undo_Click"/>
+            <ToggleButton x:Name="RemoveBackground" Margin="12,0,0,0" Click="Background_Click"
+                          ToolTip="Keep the subject and make the background transparent. Marks stay visible.">
+                <ToggleButton.Style>
+                    <Style TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+                        <Setter Property="Content" Value="Remove background"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Content" Value="Restore background"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </ToggleButton.Style>
+            </ToggleButton>
             <Grid Margin="12,0,0,0">
                 <TextBlock x:Name="Dimensions" Foreground="#A6B5C9" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 <TextBox x:Name="LabelInput" Visibility="Collapsed" BorderBrush="#38BDF8" Background="#111827"
@@ -96,12 +111,46 @@
                                         <Condition Binding="{Binding IsChecked, ElementName=TextTool}" Value="True"/>
                                         <Condition Binding="{Binding Text, ElementName=LabelInput}" Value=""/>
                                     </MultiDataTrigger.Conditions>
-                                    <Setter Property="Text" Value="Type, then click to place"/>
+                                    <Setter Property="Text" Value="Type, then click"/>
                                 </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
+            </Grid>
+        </DockPanel>
+
+        <DockPanel x:Name="EdgeTools" DockPanel.Dock="Top" Margin="0,0,0,12" Visibility="Collapsed">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                <Button x:Name="ZoomOut" Width="32" Padding="0" FontSize="17" Content="−" Click="Zoom_Click"
+                        AutomationProperties.Name="Zoom out" ToolTip="Zoom out (Ctrl+−)"/>
+                <TextBlock x:Name="ZoomLevel" Width="43" TextAlignment="Center" VerticalAlignment="Center"/>
+                <Button x:Name="ZoomIn" Width="32" Padding="0" FontSize="17" Content="+" Click="Zoom_Click"
+                        AutomationProperties.Name="Zoom in" ToolTip="Zoom in (Ctrl++), or scroll over the detail to enlarge"/>
+                <Button x:Name="Fit" Padding="10,7" Margin="6,0" Content="Fit" Click="Zoom_Click" ToolTip="Fit the whole image (Ctrl+0)"/>
+                <RadioButton x:Name="PanTool" Content="Pan" Margin="0" Padding="10,7" ToolTip="Drag to move the view, or hold Alt while dragging with a brush"
+                             Checked="EdgeTool_Changed" Unchecked="EdgeTool_Changed"/>
+            </StackPanel>
+            <TextBlock x:Name="EdgeTitle" Text="Edge brush" Foreground="#B5C4D8" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <RadioButton x:Name="EraseTool" Content="Erase" ToolTip="Brush away leftover background"
+                         Checked="EdgeTool_Changed" Unchecked="EdgeTool_Changed"/>
+            <RadioButton x:Name="RestoreTool" Content="Restore" ToolTip="Brush original pixels back in"
+                         Checked="EdgeTool_Changed" Unchecked="EdgeTool_Changed"/>
+            <TextBlock Text="Size" Foreground="#B5C4D8" VerticalAlignment="Center" Margin="10,0,6,0"/>
+            <StackPanel x:Name="BrushScope" DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0" Visibility="Collapsed">
+                <RadioButton GroupName="Scope" Padding="8,7" Content="This frame" IsChecked="True" ToolTip="Edit just the paused frame"/>
+                <RadioButton x:Name="AllFrames" GroupName="Scope" Padding="8,7" Content="All frames"
+                             ToolTip="Apply new strokes at this position on every frame"/>
+            </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="160"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Slider x:Name="BrushSize" Minimum="1" Maximum="128" Value="24" VerticalAlignment="Center"
+                        IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" AutomationProperties.Name="Brush diameter in pixels"/>
+                <TextBlock Grid.Column="1" Text="{Binding Value, ElementName=BrushSize, StringFormat={}{0:0} px}"
+                           Width="43" Margin="7,0,0,0" VerticalAlignment="Center"/>
             </Grid>
         </DockPanel>
 
@@ -115,14 +164,18 @@
             <Button x:Name="Save" DockPanel.Dock="Right" Content="Save a copy…" Margin="12,0,0,0" Padding="18,10"
                     IsEnabled="False" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="Save a copy (Ctrl+S)"
                     Background="#38BDF8" Foreground="#0B1120" BorderBrush="#38BDF8" Click="Save_Click"/>
+            <Button x:Name="CancelSave" DockPanel.Dock="Right" Content="Cancel" VerticalAlignment="Center"
+                    Visibility="Collapsed" Click="CancelSave_Click"/>
             <StackPanel x:Name="Trim" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center">
                 <Button x:Name="SetStart" Content="Set start" ToolTip="Start at the playhead" Click="SetStart_Click"/>
                 <Button x:Name="SetEnd" Content="Set end" Margin="6,0" ToolTip="End at the playhead" Click="SetEnd_Click"/>
                 <Button x:Name="Reset" Content="Reset trim" Click="Reset_Click"/>
             </StackPanel>
-            <ListBox x:Name="Formats" Background="Transparent" BorderThickness="0" Height="56" SelectionChanged="Formats_Changed"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+            <ListBox x:Name="Formats" Height="56" SelectionChanged="Formats_Changed"
                      AutomationProperties.Name="Export format and file size">
+                <ListBox.Template>
+                    <ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate>
+                </ListBox.Template>
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
@@ -158,14 +211,40 @@
         </DockPanel>
 
         <Border Background="#040911" BorderBrush="#263348" BorderThickness="1" CornerRadius="8" Padding="6">
-            <!-- Only the Viewbox scales. The media, pointer coordinates and export all use source pixels. -->
-            <Viewbox Stretch="Uniform">
-                <Grid x:Name="Frame" ClipToBounds="True" UseLayoutRounding="False">
-                    <Canvas x:Name="Ink" Background="Transparent" Focusable="True" Cursor="Cross"
-                            MouseLeftButtonDown="Ink_Down" MouseMove="Ink_Move" MouseLeftButtonUp="Ink_Up"
-                            LostMouseCapture="Ink_Released"/>
-                </Grid>
-            </Viewbox>
+            <Canvas x:Name="Viewport" ClipToBounds="True" Background="Transparent" SizeChanged="Viewport_Changed"
+                    PreviewMouseWheel="Viewport_Wheel">
+                <!-- The checkerboard stays at screen scale and never appears in the saved copy. -->
+                <Border x:Name="Preview">
+                    <Border.Background>
+                        <DrawingBrush TileMode="Tile" ViewportUnits="Absolute" Viewport="0,0,24,24">
+                            <DrawingBrush.Drawing>
+                                <DrawingGroup>
+                                    <GeometryDrawing Brush="#506077" Geometry="M0,0 H2 V2 H0 Z"/>
+                                    <GeometryDrawing Brush="#607189" Geometry="M0,0 H1 V1 H0 Z M1,1 H2 V2 H1 Z"/>
+                                </DrawingGroup>
+                            </DrawingBrush.Drawing>
+                        </DrawingBrush>
+                    </Border.Background>
+                    <Grid ClipToBounds="True">
+                        <!-- The media, pointer coordinates and export all use source pixels. -->
+                        <Viewbox Stretch="Fill">
+                            <Grid x:Name="Frame" ClipToBounds="True" UseLayoutRounding="False">
+                                <Image x:Name="Picture" Stretch="Fill"/>
+                                <Canvas x:Name="Ink" Background="Transparent" Focusable="True" Cursor="Cross"
+                                        MouseLeftButtonDown="Ink_Down" MouseMove="Ink_Move" MouseLeftButtonUp="Ink_Up"
+                                        MouseLeave="Ink_Leave" LostMouseCapture="Ink_Released"/>
+                            </Grid>
+                        </Viewbox>
+                        <!-- Keep the rim legible at any zoom and outside the exported Frame. -->
+                        <Canvas IsHitTestVisible="False">
+                            <Grid x:Name="BrushRing" Visibility="Collapsed">
+                                <Ellipse Stroke="Black" StrokeThickness="3"/>
+                                <Ellipse Stroke="White" StrokeThickness="1" Margin="1"/>
+                            </Grid>
+                        </Canvas>
+                    </Grid>
+                </Border>
+            </Canvas>
         </Border>
     </DockPanel>
 </Window>

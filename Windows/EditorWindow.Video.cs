@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CleanSnap.Models;
+using CleanSnap.Services;
 using Windows.Media.Editing;
 using Windows.Storage;
 
@@ -14,8 +15,10 @@ public partial class EditorWindow
     private MediaElement? _player;
     private MediaClip? _clip;
     private ClipRange _range;
+    private BackgroundRemover? _videoRemover;
     private bool _followingPlayer;
     private TimeSpan Playhead => TimeSpan.FromTicks((long)Timeline.Value);
+    private int CurrentFrame => _range.FrameAt(Playhead, _clip!.OriginalDuration);
 
     private async void OpenRecording(object sender, RoutedEventArgs e)
     {
@@ -53,15 +56,41 @@ public partial class EditorWindow
                 Timeline.Value = position.Ticks;
                 _followingPlayer = false;
             };
-            SetFrame(_player, (int)video.Width, (int)video.Height);
+            Frame.Children.Insert(0, _player);
+            SetFrame((int)video.Width, (int)video.Height);
             _player.Source = new Uri(_sourcePath);
             _player.Pause();
         }
         catch (Exception ex) { PlaybackFailed(ex); }
     }
 
+    private async Task PreviewCutoutAsync(BackgroundRemover remover, CancellationToken token)
+    {
+        var source = new MediaComposition();
+        source.Clips.Add(_clip!.Clone());
+        while (true)
+        {
+            // Keep at most one frame in flight. Playback can skip ahead; a paused seek
+            // must never display an old result in place of the requested frame.
+            int index = CurrentFrame;
+            var result = await Task.Run(async () =>
+            {
+                var frame = await EditorExport.ReadFrameAsync(source, index, token);
+                return remover.Remove(frame);
+            }, token);
+            token.ThrowIfCancellationRequested();
+            if (index != CurrentFrame && !_timer.IsEnabled) continue;
+            SetCutout(result, index);
+            if (index != CurrentFrame) continue;
+
+            Status.Text = result.HasSubject ? SelectionStatus : "No subject detected here. Brush with Restore or choose another frame.";
+            return;
+        }
+    }
+
     private void PlaybackFailed(Exception error)
     {
+        _removing?.Cancel();
         _timer.Stop();
         Toolbar.IsEnabled = Frame.IsEnabled = Playback.IsEnabled = Trim.IsEnabled = Save.IsEnabled = false;
         Status.Text = $"Recording saved. Could not open the preview: {error.Message}";
@@ -71,10 +100,16 @@ public partial class EditorWindow
     private void Play_Click(object sender, RoutedEventArgs e)
     {
         if (_timer.IsEnabled) { Pause(); return; }
-        Timeline.Value = _range.PlayFrom(Playhead).Ticks;
+        // A slider position can include a fractional tick. Rounding it back onto the
+        // slider would start a second cutout of the very frame we're resuming from.
+        var start = _range.PlayFrom(Playhead);
+        if (start != Playhead) Timeline.Value = start.Ticks;
         _player!.Play();
         Play.Content = "Pause";
         _timer.Start();
+        UpdateUndo();
+        BrushRing.Visibility = Visibility.Collapsed;
+        if (Transparent) Status.Text = SelectionStatus;
     }
 
     private void Pause()
@@ -83,6 +118,8 @@ public partial class EditorWindow
         _timer.Stop();
         _player!.Pause();
         Play.Content = "Play";
+        UpdateUndo();
+        if (_removing != null) Status.Text = "Updating preview…";
     }
 
     private void FinishPlayback()
@@ -128,13 +165,17 @@ public partial class EditorWindow
         SetStart.Content = $"Set start   {Time(_range.Start)}";
         SetEnd.Content = $"Set end   {Time(_range.End)}";
         Reset.IsEnabled = _range.Length != _clip!.OriginalDuration;
-        Save.IsEnabled = Reset.IsEnabled || Ink.Children.Count > 0;
-        Status.Text = $"{Time(_range.Length)} selected  ·  Marks stay on the entire clip";
+        Save.IsEnabled = Transparent ? _videoRemover != null : Reset.IsEnabled || Ink.Children.Count > 0;
+        Status.Text = SelectionStatus;
         UpdatePlayhead();
     }
 
+    private string SelectionStatus => $"{Time(_range.Length)} selected  ·  " + (Transparent
+        ? "Transparent MOV  ·  Preview may skip frames" : "Marks stay on the entire clip");
+
     private void UpdatePlayhead()
     {
+        if (_videoRemover != null && _previewFrame != CurrentFrame) RefreshCutout();
         var duration = _clip!.OriginalDuration;
         Clock.Text = $"{Time(Playhead)} / {Time(duration)}";
         SetStart.IsEnabled = (_range with { Start = Playhead }).IsValid(duration);

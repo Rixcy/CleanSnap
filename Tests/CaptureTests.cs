@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO;
 using System.Windows;
 using Windows.Media.Editing;
@@ -80,6 +81,30 @@ static async Task VerifyRecordingAsync()
         var bitmap = BitmapSource.Create(320, 180, 96, 96, PixelFormats.Pbgra32, null, ink, 320 * 4);
         bitmap.Freeze();
         var marks = new CaptureResult { Image = bitmap, PixelWidth = 320, PixelHeight = 180 };
+
+        using var remover = new BackgroundRemover();
+        var still = BitmapSource.Create(319, 179, 96, 96, PixelFormats.Bgra32, null, Scene(12), 319 * 4);
+        var subject = remover.Remove(still);
+        var preview = subject.Render([]);
+        var erase = new EdgeStroke(false, 10, 0, []);
+        subject.Extend(erase, new Point(80, 96), preview);
+        subject.Extend(erase, new Point(136, 96), preview);
+        var restore = new EdgeStroke(true, 6, 0, []);
+        subject.Extend(restore, new Point(124, 96), preview);
+        var replay = subject.Render([erase, restore]);
+        var png = ImageExport.Encode(new CaptureResult { Image = replay }, CancellationToken.None, transparent: true).Single();
+        if (!subject.HasSubject || png.Extension != "png") throw new Exception("A cutout must offer only transparent PNG.");
+        ExpectCutout(new MemoryStream(png.Bytes), left: true, marked: false);
+        foreach (BitmapSource image in new BitmapSource[] { preview, BitmapFrame.Create(new MemoryStream(png.Bytes)) })
+        {
+            var pixel = new byte[4];
+            image.CopyPixels(new Int32Rect(108, 96, 1, 1), pixel, 4, 0);
+            if (pixel[3] != 0) throw new Exception("A fast erase left a gap.");
+            image.CopyPixels(new Int32Rect(124, 96, 1, 1), pixel, 4, 0);
+            if (pixel.Min() != 255) throw new Exception("Restore did not bring back the original pixel.");
+        }
+        Console.WriteLine("Checked erase and restore in the live preview and reopened transparent PNG.");
+
         var options = ImageExport.Encode(marks, CancellationToken.None);
         foreach (var option in options)
         {
@@ -104,15 +129,7 @@ static async Task VerifyRecordingAsync()
             bool saved = await VideoRecorder.EncodeAsync(stream, layout, _ =>
             {
                 if (++frames == 37) stop.Cancel();
-                var pixels = new byte[319 * 179 * 4];
-                for (int i = 0; i < pixels.Length; i += 4)
-                {
-                    // White lead-in and tail should disappear. Blue then green should remain.
-                    if (frames <= 8 || frames > 28) pixels[i] = pixels[i + 1] = pixels[i + 2] = 255;
-                    else pixels[i + (frames <= 18 ? 0 : 1)] = 255;
-                    pixels[i + 3] = 255;
-                }
-                return Task.FromResult(pixels);
+                return Task.FromResult(Scene(frames));
             }, stop.Token).WaitAsync(TimeSpan.FromSeconds(20));
             if (!saved || frames < 37) throw new Exception("Recording stopped before the stop request.");
         }
@@ -124,7 +141,7 @@ static async Task VerifyRecordingAsync()
         var original = File.ReadAllBytes(file);
         var range = new ClipRange(clip.OriginalDuration / 3, clip.OriginalDuration * 0.75);
         var edited = Path.Combine(folder, "copy.mp4");
-        await EditorExport.SaveClipAsync(clip, range, marks, edited, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+        await EditorExport.SaveClipAsync(clip, range, marks, null, [], edited, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
         var copy = await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(edited));
         var size = copy.GetVideoEncodingProperties();
         if (size.Width != 320 || size.Height != 180 || (copy.OriginalDuration - range.Length).Duration().TotalSeconds > 0.09
@@ -147,11 +164,72 @@ static async Task VerifyRecordingAsync()
                 throw new Exception("The mark obscured the video or the wrong frames were exported.");
         }
         Console.WriteLine("Reopened a trimmed 320 × 180 MP4 with the same red mark on the blue and green frames.");
+
+        string mov = Path.Combine(folder, "cutout.mov");
+        int first = (int)Math.Round(range.Start.TotalSeconds * 24, MidpointRounding.AwayFromZero);
+        EdgeStroke[] touchUps = [new(true, 16, null, [new Point(235, 110)]),
+                                 new(false, 8, first + 1, [new Point(235, 110)]),
+                                 new(false, 16, null, [new Point(64, 40)])];
+        await EditorExport.SaveClipAsync(clip, range, marks, remover, touchUps, mov, CancellationToken.None).WaitAsync(TimeSpan.FromMinutes(2));
+        // Windows doesn't ship a PNG-in-MOV decoder. Use the movie's sample index to reopen the PNGs.
+        var movie = File.ReadAllBytes(mov);
+        int ReadInt(int offset) => BinaryPrimitives.ReadInt32BigEndian(movie.AsSpan(offset));
+        int sizes = movie.AsSpan().LastIndexOf("stsz"u8);
+        int count = ReadInt(sizes + 12);
+        int start = ReadInt(movie.AsSpan().LastIndexOf("stco"u8) + 12);
+        if (Math.Abs(count / 24.0 - range.Length.TotalSeconds) > 1.0 / 48 || !original.SequenceEqual(File.ReadAllBytes(file)))
+            throw new Exception("The cutout has the wrong duration or modified the source.");
+        for (int i = 0; i < count; i++)
+        {
+            int sizeInBytes = ReadInt(sizes + 16 + 4 * i);
+            var sample = BitmapFrame.Create(new MemoryStream(movie, start, sizeInBytes));
+            var pixel = new byte[4];
+            sample.CopyPixels(new Int32Rect(235, 110, 1, 1), pixel, 4, 0);
+            if (pixel[3] != (i == 1 ? 0 : 255)) throw new Exception("A single-frame stroke moved after trimming.");
+            if (i == count / 6 || i == count * 5 / 6)
+            {
+                ExpectCutout(new MemoryStream(movie, start, sizeInBytes), left: i < count / 2, marked: true);
+                if (pixel[i < count / 2 ? 0 : 1] < 180) throw new Exception("Restore must sample each frame's own background.");
+            }
+            start += sizeInBytes;
+        }
+        Console.WriteLine("Reopened moving cutouts with transparent backgrounds and a stationary red mark.");
     }
     finally
     {
         Directory.Delete(folder, recursive: true);
     }
+}
+
+static byte[] Scene(int frame)
+{
+    // White lead-in and tail. The disc moves right as the background changes from blue to green.
+    var pixels = new byte[319 * 179 * 4];
+    for (int i = 0; i < pixels.Length; i += 4)
+    {
+        int dx = i / 4 % 319 - (frame <= 18 ? 115 : 184), dy = i / 4 / 319 - 110;
+        if (frame <= 8 || frame > 28 || dx * dx + dy * dy < 36 * 36)
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = 255;
+        else pixels[i + (frame <= 18 ? 0 : 1)] = 255;
+        pixels[i + 3] = 255;
+    }
+    return pixels;
+}
+
+static void ExpectCutout(Stream png, bool left, bool marked)
+{
+    var frame = BitmapFrame.Create(png, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+    var image = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
+    var pixel = new byte[4];
+    if ((image.PixelWidth, image.PixelHeight) != (marked ? (320, 180) : (319, 179)))
+        throw new Exception("Background removal resized the canvas.");
+    image.CopyPixels(new Int32Rect(left ? 115 : 184, 110, 1, 1), pixel, 4, 0);
+    if (pixel.Min() < 235) throw new Exception("The white subject is missing.");
+    image.CopyPixels(new Int32Rect(left ? 184 : 115, 110, 1, 1), pixel, 4, 0);
+    if (pixel[3] > 20) throw new Exception("The old subject position isn't transparent.");
+    image.CopyPixels(new Int32Rect(64, 40, 1, 1), pixel, 4, 0);
+    if (marked ? !pixel.SequenceEqual(new byte[] { 0, 0, 255, 255 }) : pixel[3] > 20)
+        throw new Exception("The red mark must remain visible over the removed background.");
 }
 
 static void ExpectPixels(CaptureResult capture, byte[] expected)

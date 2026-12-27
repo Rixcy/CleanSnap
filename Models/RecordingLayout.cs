@@ -30,4 +30,24 @@ internal readonly record struct ClipRange(TimeSpan Start, TimeSpan End)
         && (Length >= RecordingLayout.FrameInterval || Length == duration);
 
     public TimeSpan PlayFrom(TimeSpan position) => position >= Start && position < End ? position : Start;
+
+    private static int NearestFrame(TimeSpan time) =>
+        (int)Math.Round(time.TotalSeconds * RecordingLayout.FramesPerSecond, MidpointRounding.AwayFromZero);
+
+    // Strokes use absolute source indices, even if the selection changes after brushing.
+    public (int First, int Count) SourceFrames(TimeSpan duration)
+    {
+        int count = Math.Max(1, NearestFrame(Length));
+        int first = Math.Clamp(NearestFrame(Start), 0, Math.Max(0, NearestFrame(duration) - count));
+        return (first, count);
+    }
+
+    public int FrameAt(TimeSpan position, TimeSpan duration)
+    {
+        // Show the last included frame at the end handle. Still allow seeking outside the trim.
+        if (position < Start || position > End)
+            return Math.Clamp(NearestFrame(position), 0, Math.Max(0, NearestFrame(duration) - 1));
+        var (first, count) = SourceFrames(duration);
+        return position == Start ? first : Math.Clamp(NearestFrame(position), first, first + count - 1);
+    }
 }

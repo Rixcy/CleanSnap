@@ -40,8 +40,9 @@ internal sealed record ImageExport(string Format, string Extension, byte[] Bytes
         _ => $"{Bytes.Length / 1_000_000.0:N2} MB"
     };
 
-    public static ImageExport[] Encode(CaptureResult capture, CancellationToken token)
+    public static ImageExport[] Encode(CaptureResult capture, CancellationToken token, bool transparent = false)
     {
+        if (transparent) return [new("Transparent PNG", "png", capture.Png)];
         var options = new List<ImageExport> { new("PNG", "png", capture.Png) };
         foreach (int quality in new[] { 92, 70, 45 })
         {
