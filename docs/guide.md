@@ -63,7 +63,7 @@ open dist/CleanSnap-1.0.0-macos-universal.zip
 
 The script tests selection, markup and saved image files, builds both architectures, verifies the bundle signature before and after extraction and prints the ZIP checksum. Pass a version such as `v1.2.3` to build a versioned archive.
 
-To sign and notarize with a Developer ID Application certificate in your keychain, set `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID` for an App Store Connect API key, then add `--notarize` after the version. GitHub Actions builds only the Windows files for a release. Once it has finished, add the notarized Mac ZIP from `dist` with `bash scripts/release-mac.sh v1.2.3`.
+To sign and notarize with a Developer ID Application certificate in your keychain, set `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID` for an App Store Connect API key, then add `--notarize` after the version. GitHub Actions builds only the Windows files for a release. `bash scripts/deploy.sh` publishes the next version from main. It stops before tagging if the notarized Mac ZIP for that version isn’t in `dist`, and adds the ZIP to the release once the Windows build finishes. If that last step fails, run `bash scripts/release-mac.sh v1.2.3`.
 
 For just the tests on a Mac, run `cat macOS/Sources/{CaptureModel,Markup}.swift macOS/Tests/main.swift | swift -`.
 
