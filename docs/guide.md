@@ -1,6 +1,14 @@
 # CleanSnap guide
 
-[macOS](#macos) · [Windows setup](#download--install) · [Windows shortcuts](#windows-shortcuts--gestures) · [Build on Windows](#build-from-source)
+[Mark up a screenshot](#mark-up-a-screenshot) · [macOS](#macos) · [Windows setup](#download--install) · [Edit a recording](#edit-a-recording) · [Windows shortcuts](#windows-shortcuts--gestures) · [Build on Windows](#build-from-source)
+
+## Mark up a screenshot
+
+On Windows or Mac, right-click a screenshot preview or pin and choose **Mark Up & Export…**. You can also find this action under **Recent Captures**, even after dismissing the preview.
+
+1. Choose a color. Drag with **Pen** to draw or **Circle** to outline an area. For **Text**, type a label, then click where you want it. **Undo** removes the last mark.
+2. Compare PNG with JPEG at 92%, 70% and 45% quality. Each size comes from encoding the current image, including its marks. Select a format to see the exact byte count. You can skip drawing and just compare sizes.
+3. Choose **Save a copy…**. CleanSnap writes the selected bytes at the original pixel dimensions, leaving the capture and your auto-save preferences alone.
 
 ## macOS
 
@@ -17,7 +25,8 @@ CleanSnap runs in the menu bar on macOS 14 or later. One universal app supports 
 | Adjust selection | Shift for a square, Space to reposition while dragging, arrows for one pixel or Shift + arrows for ten. Return sets the first corner and Return again captures. |
 | Sample a color or cancel | C copies the hex color. Escape or right-click cancels. |
 | Use a preview | Click to copy, swipe toward the edge to dismiss, drag inward into another app or Command-drag to pin. Right-click to save or reveal in Finder. |
-| Use a pin | Drag to move, scroll to zoom, Option-drag to pan and Shift-scroll to change opacity. Double-click toggles zoom. Escape or right-click closes the pin. |
+| Use a pin | Drag to move, scroll to zoom, Option-drag to pan and Shift-scroll to change opacity. Double-click toggles zoom. Press Escape or right-click and choose **Close Pin**. |
+| Edit a screenshot | [Mark Up & Export](#mark-up-a-screenshot). Command + Z undoes a mark. Command + S saves a copy. |
 
 **Recent Captures** holds the last ten images for this session. Dismissing a preview keeps its file. Saving, revealing or dragging an unsaved capture creates a file in the selected folder. Set a dismissal timer in Quick Access if desired. The Mac app does not monitor paste shortcuts.
 
@@ -30,7 +39,7 @@ bash macOS/build.sh
 open dist/CleanSnap-1.0.0-macos-universal.zip
 ```
 
-The script runs the capture model tests, builds both architectures, verifies the bundle signature before and after extraction and prints the ZIP checksum. Pass a version such as `v1.2.3` to build a versioned archive. To run only the model tests with Swift installed, use `cat macOS/Sources/CaptureModel.swift macOS/Tests/main.swift | swift -`.
+The script tests selection, markup and saved image files, builds both architectures, verifies the bundle signature before and after extraction and prints the ZIP checksum. Pass a version such as `v1.2.3` to build a versioned archive. For just the tests on a Mac, run `cat macOS/Sources/{CaptureModel,Markup}.swift macOS/Tests/main.swift | swift -`.
 
 ## Windows features
 
@@ -47,6 +56,14 @@ The script runs the capture model tests, builds both architectures, verifies the
 - Recordings include the cursor and save as silent H.264 MP4 files in your configured captures folder, even when screenshot auto-save is off. Very small or odd dimensions get black padding without capturing outside the selection.
 - Recording uses Windows media support. The recording shortcut is reserved. If you previously assigned it to screenshots, the screenshot shortcut returns to Win + Shift + S.
 
+### Edit a recording
+
+When you stop recording, CleanSnap saves the original MP4 and opens it in the editor. Quitting during recording saves the original and exits without opening the editor.
+
+1. Click the timeline or drag the playhead to the first moment to keep and choose **Set start**. Move to the last moment and choose **Set end**. **Reset trim** restores the full duration.
+2. Use **Play** or Space to preview the selection. Draw with **Pen**, **Circle** or **Text**. Marks stay visible throughout the selected clip. **Undo** removes the last mark without changing the trim.
+3. Choose **Save a copy…** to write a new MP4 with the marks in the video. Close the editor without saving to keep only the original.
+
 ### Quick Access Overlay
 - **Pick any corner** — dock previews in **Bottom-Left**, **Bottom-Right**, **Top-Left**, or **Top-Right** from Settings or the system tray menu, stacking up to 4 recent captures cleanly.
 - **Click to zoom** — click a preview and the screenshot grows into a large, zoomable window. The card stays in its corner, and `Esc` closes the zoomed view.
@@ -54,7 +71,7 @@ The script runs the capture model tests, builds both architectures, verifies the
 - **Drag straight into apps** — drag a preview card inward to drop the screenshot directly into browsers, Slack, Discord, or Explorer (dismisses the card when accepted).
 - **Hover for actions** — the card is just your screenshot until you mouse over it, then it dims and shows **Copy** (closes the card; `Alt + click` keeps it) and **Save**, plus corner icons to dismiss, pin, show in Explorer, or delete the file.
 - **Pin anywhere** — click the pin icon, double-click the card, or `Ctrl + Drag` it onto your desktop to turn it into an always-on-top zoomable floating window.
-- **CleanShot-style right-click menu** — Copy Image, Copy File, Copy File Path, Pin to Screen, Save As, Open in Default Viewer, Show in Explorer, Delete File & Dismiss, Dismiss.
+- **Right-click menu**: Copy Image, Copy File, Copy File Path, [Mark Up & Export](#mark-up-a-screenshot), Pin to Screen, Save As, Open in Default Viewer, Show in Explorer, Delete File & Dismiss, Dismiss.
 
 ### Zoomable Pinned Floating Windows
 - **Always on top** with a minimal hover-only toolbar so pinned references stay clean and unobstructed.
@@ -78,6 +95,8 @@ The script runs the capture model tests, builds both architectures, verifies the
 |---|---|---|
 | **Global** | Start region capture | `Win + Shift + S` *(customizable)* or left-click tray icon |
 | **Global** | Select a recording area / stop and save | `Win + Shift + 5` |
+| **Editor** | Undo a mark / save a copy | `Ctrl + Z` / `Ctrl + S` |
+| **Video editor** | Play or pause | `Space` |
 | **Screenshot or video** | Switch between region and window selection | Tap `Space`, then click a highlighted window or drag a region |
 | **Region Capture** | Reposition selection while dragging | Hold `Space` and move the mouse |
 | **Region Capture** | Lock 1:1 square aspect ratio | Hold `Shift` |
@@ -133,7 +152,7 @@ This builds the checkout into `%LOCALAPPDATA%\CleanSnap\builds` and starts the n
 
 ### Capture checks
 
-Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, padding, and Deskflow checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and handing over to an update, clicks a preview card (windows appear briefly) and encodes and reopens a short synthetic video.
+Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, padding, trim and Deskflow checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and handing over to an update, clicks a preview card (windows appear briefly) and runs the export checks. Use `dotnet run --project Tests/CaptureTests.csproj -- --editor` to check just the exported images and MP4. It records a synthetic clip, trims it, saves a marked copy and decodes frames to check the video and the overlay.
 
 ### Publish a self-contained single-file executable
 ```powershell
