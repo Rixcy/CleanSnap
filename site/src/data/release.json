@@ -1,20 +1,20 @@
 {
-  "version": "1.0.5",
-  "page": "https://github.com/Rixcy/CleanSnap/releases/tag/v1.0.5",
+  "version": "1.0.7",
+  "page": "https://github.com/Rixcy/CleanSnap/releases/tag/v1.0.7",
   "installer": {
-    "name": "CleanSnap-Setup-1.0.5.exe",
-    "url": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.5/CleanSnap-Setup-1.0.5.exe",
-    "size": 72710068
+    "name": "CleanSnap-Setup-1.0.7.exe",
+    "url": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.7/CleanSnap-Setup-1.0.7.exe",
+    "size": 107675915
   },
   "portable": {
-    "name": "CleanSnap-1.0.5-win-x64-portable.zip",
-    "url": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.5/CleanSnap-1.0.5-win-x64-portable.zip",
-    "size": 72518340
+    "name": "CleanSnap-1.0.7-win-x64-portable.zip",
+    "url": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.7/CleanSnap-1.0.7-win-x64-portable.zip",
+    "size": 107493526
   },
   "mac": {
-    "name": "CleanSnap-1.0.5-macos-universal.zip",
-    "url": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.5/CleanSnap-1.0.5-macos-universal.zip",
-    "size": 697083
+    "name": "CleanSnap-1.0.7-macos-universal.zip",
+    "url": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.7/CleanSnap-1.0.7-macos-universal.zip",
+    "size": 902128
   },
-  "checksums": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.5/SHA256SUMS.txt"
+  "checksums": "https://github.com/Rixcy/CleanSnap/releases/download/v1.0.7/SHA256SUMS.txt"
 }
