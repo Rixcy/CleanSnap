@@ -54,13 +54,24 @@ for (int y = 0; y < layout.Height; y++)
 }
 Check(new RecordingLayout(new Size(4, 5)).Pad(new byte[80]).Length == 64 * 64 * 4,
     "pad a tiny capture to encoder size");
+
+var duration = TimeSpan.FromSeconds(9);
+var range = new ClipRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(6));
+Check(range.IsValid(duration) && range.Length == TimeSpan.FromSeconds(4), "trim both ends");
+Check(range.PlayFrom(TimeSpan.Zero) == range.Start && range.PlayFrom(range.End) == range.Start
+    && range.PlayFrom(TimeSpan.FromSeconds(4)) == TimeSpan.FromSeconds(4), "play only inside the selected interval");
+Check(!new ClipRange(-duration, range.End).IsValid(duration) && !new ClipRange(range.End, range.Start).IsValid(duration)
+    && !new ClipRange(range.Start, duration + TimeSpan.FromTicks(1)).IsValid(duration), "reject out-of-bounds trims");
+Check(!new ClipRange(TimeSpan.Zero, TimeSpan.FromMilliseconds(41)).IsValid(duration)
+    && new ClipRange(TimeSpan.Zero, TimeSpan.FromMilliseconds(42)).IsValid(duration), "retain at least one 24 fps frame");
+
 const string leave = "INFO: leaving computer\n", enter = "INFO: entering computer\n";
 string filler = string.Concat(Enumerable.Repeat("INFO: computer updated clipboard 1\n", 10_000));
 bool HasLeft(string log) => Deskflow.HasLeft(new MemoryStream(Encoding.UTF8.GetBytes(log)));
 Check(HasLeft(enter + leave) && !HasLeft(leave + enter), "the last switch says which computer has the keyboard");
 Check(HasLeft(enter + leave + filler) && !HasLeft(leave + enter + filler), "find a switch far back in the log");
 Check(!HasLeft("") && !HasLeft(filler), "stay here when the log has no switch");
-Console.WriteLine("Passed shortcut, mode switching, window hit testing, frame padding and Deskflow checks.");
+Console.WriteLine("Passed shortcut, mode switching, window hit testing, frame padding, trim and Deskflow checks.");
 
 static void Check(bool condition, string message)
 {

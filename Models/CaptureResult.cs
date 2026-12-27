@@ -7,7 +7,7 @@ public sealed class CaptureResult
 {
     private readonly Lazy<byte[]> _png;
 
-    public CaptureResult() => _png = new(EncodePng);
+    public CaptureResult() => _png = new(() => Encode(new PngBitmapEncoder()));
 
     public required BitmapSource Image { get; init; }
     public int PixelWidth { get; init; }
@@ -20,13 +20,35 @@ public sealed class CaptureResult
 
     public string DimensionsText => $"{PixelWidth} × {PixelHeight}";
 
-    private byte[] EncodePng()
+    internal byte[] Jpeg(int quality) => Encode(new JpegBitmapEncoder { QualityLevel = quality });
+
+    private byte[] Encode(BitmapEncoder encoder)
     {
-        var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(Image));
         using var stream = new MemoryStream();
         encoder.Save(stream);
         return stream.ToArray();
+    }
+}
+
+internal sealed record ImageExport(string Format, string Extension, byte[] Bytes)
+{
+    public string Size => Bytes.Length switch
+    {
+        < 1_000 => $"{Bytes.Length} B",
+        < 1_000_000 => $"{Bytes.Length / 1_000.0:N1} KB",
+        _ => $"{Bytes.Length / 1_000_000.0:N2} MB"
+    };
+
+    public static ImageExport[] Encode(CaptureResult capture, CancellationToken token)
+    {
+        var options = new List<ImageExport> { new("PNG", "png", capture.Png) };
+        foreach (int quality in new[] { 92, 70, 45 })
+        {
+            token.ThrowIfCancellationRequested();
+            options.Add(new($"JPEG {quality}%", "jpg", capture.Jpeg(quality)));
+        }
+        return options.ToArray();
     }
 }
 

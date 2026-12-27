@@ -100,6 +100,7 @@
                 <MenuItem Header="Copy File" Click="MenuCopyFile_Click"/>
                 <MenuItem Header="Copy File Path" Click="MenuCopyPath_Click"/>
                 <Separator/>
+                <MenuItem Header="Mark Up &amp; Export…" Click="MenuEdit_Click" ToolTip="Draw or compare PNG and JPEG file sizes"/>
                 <MenuItem Header="Pin to Screen (Zoomable)" Click="MenuPin_Click"/>
                 <MenuItem Header="Save As..." Click="MenuSaveAs_Click"/>
                 <MenuItem Header="Open in Default Viewer" Click="MenuOpenViewer_Click"/>

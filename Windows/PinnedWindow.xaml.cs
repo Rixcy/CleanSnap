@@ -490,6 +490,8 @@ public partial class PinnedWindow : Window
         ShowStatus("Copied file!");
     }
 
+    private void MenuEdit_Click(object sender, RoutedEventArgs e) => new EditorWindow(_capture, _settings).Show();
+
     private void MenuSaveAs_Click(object sender, RoutedEventArgs e)
     {
         string? saved = ScreenshotStorageService.SaveAsDialog(_capture, _settings, this);

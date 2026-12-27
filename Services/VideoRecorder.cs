@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
 using CleanSnap.Models;
+using static CleanSnap.Models.RecordingLayout;
 using Windows.Media.Core;
 using Windows.Media.MediaProperties;
 using Windows.Media.Transcoding;
@@ -10,9 +11,6 @@ namespace CleanSnap.Services;
 
 internal static class VideoRecorder
 {
-    private const int FramesPerSecond = 24;
-    private static readonly TimeSpan FrameInterval = TimeSpan.FromSeconds(1.0 / FramesPerSecond);
-
     public static async Task<bool> RecordAsync(CaptureTarget target, string path, CancellationToken stop)
     {
         using var window = target.Window == 0 ? null : new WindowCapture(target.Window, includeCursor: true);
@@ -48,6 +46,18 @@ internal static class VideoRecorder
             : Task.FromResult<byte[]?>(region!.Capture(includeCursor: true));
     }
 
+    internal static MediaEncodingProfile CreateProfile(uint width, uint height)
+    {
+        var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD1080p);
+        profile.Audio = null;
+        profile.Video.Width = width;
+        profile.Video.Height = height;
+        profile.Video.Bitrate = (uint)Math.Clamp((long)width * height * 4, 500_000, 40_000_000);
+        profile.Video.FrameRate.Numerator = FramesPerSecond;
+        profile.Video.FrameRate.Denominator = 1;
+        return profile;
+    }
+
     internal static async Task<bool> EncodeAsync(Stream file, RecordingLayout layout,
         Func<CancellationToken, Task<byte[]?>> readFrame, CancellationToken stop)
     {
@@ -56,13 +66,7 @@ internal static class VideoRecorder
         input.FrameRate.Numerator = FramesPerSecond;
         input.FrameRate.Denominator = 1;
         var source = new MediaStreamSource(new VideoStreamDescriptor(input)) { BufferTime = TimeSpan.Zero };
-        var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD1080p);
-        profile.Audio = null;
-        profile.Video.Width = width;
-        profile.Video.Height = height;
-        profile.Video.Bitrate = (uint)Math.Clamp((long)width * height * 4, 500_000, 40_000_000);
-        profile.Video.FrameRate.Numerator = FramesPerSecond;
-        profile.Video.FrameRate.Denominator = 1;
+        var profile = CreateProfile(width, height);
 
         var clock = new Stopwatch();
         var nextFrame = TimeSpan.Zero;

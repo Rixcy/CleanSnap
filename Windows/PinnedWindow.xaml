@@ -88,6 +88,7 @@
                 <Separator/>
                 <MenuItem Header="Copy Image" Click="MenuCopyImage_Click"/>
                 <MenuItem Header="Copy File" Click="MenuCopyFile_Click"/>
+                <MenuItem Header="Mark Up &amp; Export…" Click="MenuEdit_Click" ToolTip="Draw or compare PNG and JPEG file sizes"/>
                 <MenuItem Header="Save As..." Click="MenuSaveAs_Click"/>
                 <MenuItem Header="Show in Explorer" Click="MenuShowInExplorer_Click"/>
                 <Separator/>

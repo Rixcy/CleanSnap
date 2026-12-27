@@ -71,6 +71,8 @@ public partial class QuickAccessOverlayWindow : Window
         if (settings.AutoDismissSeconds > 0)
         {
             _autoDismissTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(settings.AutoDismissSeconds) };
+            OverlayContextMenu.Opened += (_, _) => _autoDismissTimer.Stop();
+            OverlayContextMenu.Closed += (_, _) => { if (IsLoaded && !IsMouseOver) _autoDismissTimer.Start(); };
             _autoDismissTimer.Tick += (_, _) =>
             {
                 _autoDismissTimer.Stop();
@@ -219,7 +221,7 @@ public partial class QuickAccessOverlayWindow : Window
     private void Window_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
     {
         SetActionsVisible(false);
-        if (!IsDraggingWindow && !_isExternalDragging)
+        if (!IsDraggingWindow && !_isExternalDragging && !OverlayContextMenu.IsOpen)
             _autoDismissTimer?.Start();
     }
 
@@ -494,6 +496,8 @@ public partial class QuickAccessOverlayWindow : Window
         ScreenshotStorageService.CopyFilePathToClipboard(path);
         ShowToast("Copied path");
     }
+
+    private void MenuEdit_Click(object sender, RoutedEventArgs e) => new EditorWindow(_capture, _settings).Show();
 
     private void MenuPin_Click(object sender, RoutedEventArgs e) => PinAt(null);
 

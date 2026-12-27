@@ -221,6 +221,10 @@ public partial class App : System.Windows.Application
             copySub.Click += (_, _) => ScreenshotStorageService.CopyImageInBackground(cap);
             item.DropDownItems.Add(copySub);
 
+            var editSub = new WinForms.ToolStripMenuItem("Mark Up && Export…");
+            editSub.Click += (_, _) => Dispatcher.BeginInvoke(() => new EditorWindow(cap, _settings).Show());
+            item.DropDownItems.Add(editSub);
+
             var showSub = new WinForms.ToolStripMenuItem("Show in Explorer");
             showSub.Click += (_, _) =>
             {
@@ -299,10 +303,16 @@ public partial class App : System.Windows.Application
             await Task.Delay(100);
             if (stop.IsCancellationRequested) return;
             bool saved = await Task.Run(() => VideoRecorder.RecordAsync(target, path, stop.Token));
-            if (saved)
+            if (saved && !_quitAfterSaving)
             {
-                string title = stop.IsCancellationRequested ? "Recording saved" : "Window changed — recording saved";
-                _trayIcon.ShowBalloonTip(3000, title, path, WinForms.ToolTipIcon.None);
+                if (!stop.IsCancellationRequested)
+                    _trayIcon.ShowBalloonTip(3000, "Window changed — recording saved", path, WinForms.ToolTipIcon.None);
+                try { new EditorWindow(path).Show(); }
+                catch (Exception ex)
+                {
+                    _trayIcon.ShowBalloonTip(5000, "Recording saved, but the editor could not open",
+                        $"{path}\n{ex.Message}", WinForms.ToolTipIcon.Warning);
+                }
             }
         }
         finally

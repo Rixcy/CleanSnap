@@ -53,15 +53,20 @@ public static class ScreenshotStorageService
 
     internal static string NewCapturePath(AppSettings settings, DateTime capturedAt, string ext)
     {
-        string folder = settings.EnsureSaveFolder();
+        // StorageFile and the video player need an absolute path, even for a manually typed folder.
+        string folder = Path.GetFullPath(settings.EnsureSaveFolder());
         string prefix = SanitizeFileNamePrefix(settings.FileNamePrefix);
         string stamp = capturedAt.ToString("yyyy-MM-dd 'at' HH.mm.ss");
+        return NewPath(folder, $"{prefix} {stamp}", ext);
+    }
 
-        string path = Path.Combine(folder, $"{prefix} {stamp}.{ext}");
+    internal static string NewPath(string folder, string name, string ext)
+    {
+        string path = Path.Combine(folder, $"{name}.{ext}");
         int counter = 2;
         while (File.Exists(path))
         {
-            path = Path.Combine(folder, $"{prefix} {stamp} ({counter}).{ext}");
+            path = Path.Combine(folder, $"{name} ({counter}).{ext}");
             counter++;
         }
 
@@ -124,16 +129,7 @@ public static class ScreenshotStorageService
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
-        if (!jpeg)
-        {
-            File.WriteAllBytes(filePath, capture.Png);
-            return;
-        }
-
-        var encoder = new JpegBitmapEncoder { QualityLevel = 92 };
-        encoder.Frames.Add(BitmapFrame.Create(capture.Image));
-        using var fs = new FileStream(filePath, FileMode.Create, FileAccess.Write);
-        encoder.Save(fs);
+        File.WriteAllBytes(filePath, jpeg ? capture.Jpeg(92) : capture.Png);
     }
 
     private sealed record CopiedImage(WeakReference<BitmapSource> Image, uint ClipboardSequence);
