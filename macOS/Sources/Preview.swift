@@ -1,17 +1,17 @@
-import AppKit
+import SwiftUI
 
 @MainActor
 final class Capture: NSObject {
     let image: NSImage
     let label: String
-    private let bitmap: NSBitmapImageRep
-    private let jpeg: Bool
+    let source: CGImage
+    let format: ImageExport
     private(set) var file: URL?
 
     init(_ cg: CGImage, jpeg: Bool) {
-        self.jpeg = jpeg
+        source = cg
+        format = jpeg ? .jpeg(92) : .png
         image = NSImage(cgImage: cg, size: CGSize(width: cg.width, height: cg.height))
-        bitmap = NSBitmapImageRep(cgImage: cg)
         label = "\(Date().formatted(date: .omitted, time: .standard))  ·  \(cg.width) × \(cg.height)"
     }
 
@@ -23,18 +23,17 @@ final class Capture: NSObject {
 
     func save(to folder: URL) throws -> URL {
         if let file, FileManager.default.fileExists(atPath: file.path) { return file }
-        guard let data = bitmap.representation(using: jpeg ? .jpeg : .png, properties: [.compressionFactor: 0.92])
-        else { throw CocoaError(.fileWriteUnknown) }
-        let url = try Storage.save(data, folder: folder, jpeg: jpeg)
+        let url = try Storage.save(format.encode(source), folder: folder, jpeg: format != .png)
         file = url
         return url
     }
 }
 
 @MainActor
-final class Previews: NSObject {
+final class Previews: NSObject, NSWindowDelegate {
     private var cards: [KeyPanel] = []
     private var pins: [KeyPanel] = []
+    private var editors: [Capture: NSWindow] = [:]
     private(set) var recent: [Capture] = []
     var settings = Settings() { didSet { arrange() } }
 
@@ -107,7 +106,7 @@ final class Previews: NSObject {
         catch { NSAlert(error: error).runModal(); return nil }
     }
 
-    func actions(for capture: Capture, preview: Bool = false) -> NSMenu {
+    func actions(for capture: Capture, preview: Bool = false, pinned: Bool = false) -> NSMenu {
         let menu = NSMenu()
         func item(_ label: String, _ selector: Selector) {
             let action = menu.addItem(withTitle: label, action: selector, keyEquivalent: "")
@@ -115,11 +114,35 @@ final class Previews: NSObject {
             action.representedObject = capture
         }
         item("Copy Image", #selector(copyItem))
+        item("Mark Up & Export…", #selector(editItem))
         item("Save", #selector(saveItem))
         item("Show in Finder", #selector(revealItem))
-        item("Pin to Screen", #selector(pinItem))
+        if !pinned { item("Pin to Screen", #selector(pinItem)) }
         if preview { item("Dismiss", #selector(dismissItem)) }
         return menu
+    }
+
+    @objc private func editItem(_ item: NSMenuItem) {
+        guard let capture = item.representedObject as? Capture else { return }
+        if editors[capture] == nil {
+            let editor = MarkupEditor(capture: capture, folder: settings.folder)
+            let window = NSWindow(contentViewController: NSHostingController(rootView: editor))
+            window.title = "CleanSnap · Mark Up & Export"
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.setContentSize(CGSize(width: 852, height: 606))
+            window.center()
+            editors[capture] = window
+        }
+        NSApp.activate()
+        editors[capture]?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) { (notification.object as? NSWindow)?.level = .floating }
+    func windowDidResignKey(_ notification: Notification) { (notification.object as? NSWindow)?.level = .normal }
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        editors = editors.filter { $0.value !== window }
     }
 
     @objc private func copyItem(_ item: NSMenuItem) { (item.representedObject as? Capture)?.copyImage() }
@@ -166,6 +189,9 @@ final class Previews: NSObject {
         let panel = makePanel(size: size)
         let pin = Pin(frame: CGRect(origin: .zero, size: size))
         pin.image = image
+        let menu = actions(for: capture, pinned: true)
+        menu.addItem(withTitle: "Close Pin", action: #selector(Pin.closeFromMenu), keyEquivalent: "").target = pin
+        pin.menu = menu
         pin.closePin = { [weak panel, weak self] in
             panel?.orderOut(nil)
             self?.pins.removeAll { $0 === panel }
@@ -309,10 +335,5 @@ private final class Pin: NSView {
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 { closePin() } else { super.keyDown(with: event) }
     }
-    override func rightMouseDown(with event: NSEvent) {
-        let menu = NSMenu()
-        menu.addItem(withTitle: "Close Pin", action: #selector(closeFromMenu), keyEquivalent: "").target = self
-        NSMenu.popUpContextMenu(menu, with: event, for: self)
-    }
-    @objc private func closeFromMenu() { closePin() }
+    @objc func closeFromMenu() { closePin() }
 }

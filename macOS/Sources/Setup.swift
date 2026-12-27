@@ -102,7 +102,7 @@ final class SetupModel: ObservableObject {
     }
 }
 
-private extension Color {
+extension Color {
     static let ink = Color(rgb: 0x0b1120)
     static let snap = Color(rgb: 0x38bdf8)
 
@@ -111,7 +111,8 @@ private extension Color {
     }
 }
 
-private struct SetupButton: ButtonStyle {
+struct SnapButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
     var primary = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 13, weight: primary ? .semibold : .regular))
@@ -120,7 +121,7 @@ private struct SetupButton: ButtonStyle {
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(primary ? Color.snap : Color(rgb: 0x1e293b), in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(primary ? Color.snap : Color(rgb: 0x334155)))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -197,7 +198,7 @@ struct SetupView: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
                 ForEach(Corner.allCases, id: \.self) { corner in
                     Button { model.draft.corner = corner } label: { Text(corner.rawValue).frame(maxWidth: .infinity) }
-                        .buttonStyle(SetupButton(primary: model.draft.corner == corner))
+                        .buttonStyle(SnapButton(primary: model.draft.corner == corner))
                         .accessibilityAddTraits(model.draft.corner == corner ? .isSelected : [])
                 }
             }
@@ -237,10 +238,10 @@ struct SetupView: View {
                 if firstRun { Button("Use Defaults") { model.advance(defaults: true) } }
                 Spacer()
                 if model.page > 0 { Button("Back") { model.page -= 1 } }
-                Button(model.page == 2 ? "Save" : "Next →") { model.advance() }.buttonStyle(SetupButton(primary: true))
+                Button(model.page == 2 ? "Save" : "Next →") { model.advance() }.buttonStyle(SnapButton(primary: true))
             }.padding(18)
         }
-        .buttonStyle(SetupButton()).foregroundStyle(.white).tint(.snap).preferredColorScheme(.dark)
+        .buttonStyle(SnapButton()).foregroundStyle(.white).tint(.snap).preferredColorScheme(.dark)
         .frame(width: 560).fixedSize(horizontal: false, vertical: true).background(Color.ink)
         .onDisappear { model.stopRecording() }
     }
