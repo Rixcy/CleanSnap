@@ -85,6 +85,7 @@
     <!-- Outer margin gives space for soft shadow -->
     <Border x:Name="CardBorder"
             Margin="10"
+            PreviewMouseWheel="CardBorder_PreviewMouseWheel"
             Background="#F2141A24"
             BorderBrush="#3DFFFFFF"
             BorderThickness="1"
@@ -124,7 +125,7 @@
                     MinHeight="96"
                     ClipToBounds="True"
                     Cursor="Hand"
-                    ToolTip="Click to zoom • Drag into apps to drop image • Swipe toward screen edge to dismiss • Ctrl+drag or double-click to pin • Right-click for actions"
+                    ToolTip="Scroll to resize preview • Click to open larger • Drag into apps to drop image • Swipe toward screen edge to dismiss • Ctrl+drag or double-click to pin • Right-click for actions"
                     MouseLeftButtonDown="PreviewSurface_MouseLeftButtonDown"
                     MouseMove="PreviewSurface_MouseMove"
                     MouseLeftButtonUp="PreviewSurface_MouseLeftButtonUp"

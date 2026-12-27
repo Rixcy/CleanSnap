@@ -9,7 +9,7 @@ using CleanSnap.Models;
 using CleanSnap.Services;
 using CleanSnap.Windows;
 
-/// <summary>Clicks a real Quick Access card without moving the pointer. Windows appear briefly on screen.</summary>
+/// <summary>Exercises real Quick Access cards without moving the pointer. Windows appear briefly on screen.</summary>
 static class PreviewClickTests
 {
     /// <param name="shotFolder">Optional folder for pictures of the card and the zoomed window.</param>
@@ -26,7 +26,7 @@ static class PreviewClickTests
         thread.Join();
         if (failure is not null)
             throw new Exception("Preview click check failed: " + failure.Message, failure);
-        Console.WriteLine("A click zooms the preview, keeps its card visible, and a double-click pins it.");
+        Console.WriteLine("Scrolling resizes one card, clicking opens a zoomed view, and double-clicking pins it.");
     }
 
     private static void VerifyClicks(string? shotFolder)
@@ -34,6 +34,24 @@ static class PreviewClickTests
         _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var manager = new OverlayManager();
         var settings = new AppSettings();
+
+        // Scrolling resizes only the targeted card, even during its entrance animation.
+        var older = manager.ShowCapture(CreateCapture(200, 120), settings)!;
+        var newest = manager.ShowCapture(CreateCapture(180, 300), settings)!;
+        Wait(60);
+        double originalWidth = newest.PreviewImage.ActualWidth, otherWidth = older.PreviewImage.ActualWidth;
+        Scroll(newest, 120);
+        Wait(300);
+        Expect(newest.PreviewImage.ActualWidth > originalWidth && older.PreviewImage.ActualWidth == otherWidth,
+            "The wheel should enlarge only the targeted image.");
+        Expect(Math.Abs(SystemParameters.WorkArea.Bottom - newest.Top - newest.ActualHeight - 12) < 1.5 &&
+            older.Top + older.ActualHeight <= newest.Top, "The resized previews lost their docking or overlapped.");
+        SaveShot(newest, shotFolder, "card-after-scroll.png");
+        Scroll(newest, -120);
+        Wait(100);
+        Expect(Math.Abs(newest.PreviewImage.ActualWidth - originalWidth) < 1 && !Open<PinnedWindow>().Any(),
+            "Reverse scrolling should restore the thumbnail without opening a pin.");
+        manager.DismissAllOverlays();
 
         // A settled card: one click opens a zoomed window and leaves the card where it was
         manager.ShowCapture(CreateCapture(240, 150), settings);
@@ -80,6 +98,14 @@ static class PreviewClickTests
     }
 
     private static IEnumerable<T> Open<T>() where T : Window => Application.Current.Windows.OfType<T>();
+
+    private static void Scroll(QuickAccessOverlayWindow card, int delta)
+    {
+        card.PreviewImage.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
+        {
+            RoutedEvent = UIElement.PreviewMouseWheelEvent
+        });
+    }
 
     private static void Click(QuickAccessOverlayWindow card)
     {

@@ -44,6 +44,7 @@ public sealed class OverlayManager
 
         var overlay = new QuickAccessOverlayWindow(capture, settings);
         overlay.ZoomRequested += ov => ZoomFromCard(ov, settings);
+        overlay.PreviewResized += () => ReflowOverlays(_lastSettings, animate: false);
         overlay.PinRequested += (ov, dropPos) => PinFromCard(ov, settings, dropPos);
         overlay.Dismissed += ov =>
         {
@@ -130,9 +131,7 @@ public sealed class OverlayManager
         bool isTop = activeSettings?.IsTopCorner ?? false;
 
         var workArea = SystemParameters.WorkArea;
-        double currentY = isTop
-            ? workArea.Top + CornerMarginY
-            : workArea.Bottom - CornerMarginY;
+        double x = CornerMarginX, y = CornerMarginY, columnWidth = 0;
 
         for (int i = 0; i < _overlays.Count; i++)
         {
@@ -140,13 +139,16 @@ public sealed class OverlayManager
             double w = ov.ActualWidth > 0 ? ov.ActualWidth : ov.Width;
             double h = ov.ActualHeight > 0 ? ov.ActualHeight : 230;
 
-            double targetLeft = isRight
-                ? workArea.Right - w - CornerMarginX
-                : workArea.Left + CornerMarginX;
-
-            double targetTop = isTop
-                ? Math.Min(workArea.Bottom - h - 10, currentY)
-                : Math.Max(workArea.Top + 10, currentY - h);
+            // Start another column rather than covering older previews as a card grows.
+            if (y + h > workArea.Height - CornerMarginY && columnWidth > 0)
+            {
+                x += columnWidth + StackGap;
+                y = CornerMarginY;
+                columnWidth = 0;
+            }
+            double inset = Math.Min(x, workArea.Width - w - CornerMarginX);
+            double targetLeft = isRight ? workArea.Right - w - inset : workArea.Left + inset;
+            double targetTop = isTop ? workArea.Top + y : workArea.Bottom - y - h;
 
             if (ReferenceEquals(ov, newlyAdded))
             {
@@ -157,9 +159,8 @@ public sealed class OverlayManager
                 ov.SetDockedPosition(targetLeft, targetTop, animate);
             }
 
-            currentY = isTop
-                ? targetTop + h + StackGap
-                : targetTop - StackGap;
+            columnWidth = Math.Max(columnWidth, w);
+            y += h + StackGap;
         }
     }
 }

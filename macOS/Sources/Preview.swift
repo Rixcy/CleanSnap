@@ -43,10 +43,11 @@ final class Previews: NSObject, NSWindowDelegate {
         recent = Array(recent.prefix(10))
         if settings.autoCopy { capture.copyImage() }
         let panel = makePanel(size: fit(image: capture.image, inside: CGSize(width: 210, height: 130)))
-        let card = Card(frame: CGRect(origin: .zero, size: panel.frame.size))
+        let size = panel.frame.size
+        let card = Card(frame: CGRect(origin: .zero, size: size))
         card.image = capture.image
         card.imageScaling = .scaleProportionallyUpOrDown
-        card.toolTip = "Click to copy • Drag into apps • ⌘-drag to pin • Right-click for more"
+        card.toolTip = "Scroll to resize preview • Click to copy • Drag into apps • ⌘-drag to pin • Right-click for more"
         card.wantsLayer = true
         card.layer?.cornerRadius = 8
         card.layer?.masksToBounds = true
@@ -56,6 +57,11 @@ final class Previews: NSObject, NSWindowDelegate {
         card.corner = { [weak self] in self?.settings.corner ?? .bottomLeft }
         card.file = { [weak self] in self?.file(for: capture) }
         card.pin = { [weak self] point in self?.pin(capture, at: point) }
+        card.resize = { [weak self, weak panel] scale in
+            panel?.setContentSize(CGSize(width: max(44, (size.width * scale).rounded()),
+                                         height: max(44, (size.height * scale).rounded())))
+            self?.arrange()
+        }
         card.dismiss = { [weak self] in self?.dismiss(capture) }
         card.copyCapture = { capture.copyImage() }
         panel.contentView = card
@@ -91,12 +97,19 @@ final class Previews: NSObject, NSWindowDelegate {
     func arrange() {
         guard let area = NSScreen.main?.visibleFrame else { return }
         let corner = settings.corner
-        var offset: CGFloat = 12
+        var inset: CGFloat = 12, offset: CGFloat = 12, columnWidth: CGFloat = 0
         for card in cards {
             let size = card.frame.size
-            let x = corner.left ? area.minX + 12 : area.maxX - size.width - 12
+            if offset + size.height > area.height - 12 && columnWidth > 0 {
+                inset += columnWidth + 6
+                offset = 12
+                columnWidth = 0
+            }
+            let margin = min(inset, area.width - size.width - 12)
+            let x = corner.left ? area.minX + margin : area.maxX - size.width - margin
             let y = corner.top ? area.maxY - offset - size.height : area.minY + offset
             card.setFrameOrigin(CGPoint(x: x, y: y))
+            columnWidth = max(columnWidth, size.width)
             offset += size.height + 6
         }
     }
@@ -211,10 +224,12 @@ private final class Card: NSImageView, NSDraggingSource {
     var file: () -> URL? = { nil }
     var dismiss: () -> Void = {}
     var pin: (CGPoint) -> Void = { _ in }
+    var resize: (CGFloat) -> Void = { _ in }
     var copyCapture: () -> Void = {}
     private var start = CGPoint.zero
     private var origin = CGPoint.zero
     private var swipe: CGFloat = 0
+    private var zoom: CGFloat = 1
     private var dragMode: DragAction = .none
 
     func dismissIfIdle() {
@@ -284,9 +299,17 @@ private final class Card: NSImageView, NSDraggingSource {
         }
     }
     override func scrollWheel(with event: NSEvent) {
+        guard dragMode == .none else { return }
         if event.phase.contains(.began) { swipe = 0 }
-        swipe += event.scrollingDeltaX
-        if corner().dismisses(swipe) { dismiss() }
+        if abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX) {
+            swipe = 0
+            let delta = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.01 : 0.1)
+            zoom = min(3, max(0.75, zoom * exp(delta)))
+            resize(zoom)
+        } else {
+            swipe += event.scrollingDeltaX
+            if corner().dismisses(swipe) { dismiss() }
+        }
     }
 }
 

@@ -24,7 +24,7 @@ CleanSnap runs in the menu bar on macOS 14 or later. One universal app supports 
 | Select an area on one display | Control + Option + S or **Capture Region** in the menu bar, then drag. Choose **Change** if the shortcut is taken. |
 | Adjust selection | Shift for a square, Space to reposition while dragging, arrows for one pixel or Shift + arrows for ten. Return sets the first corner and Return again captures. |
 | Sample a color or cancel | C copies the hex color. Escape or right-click cancels. |
-| Use a preview | Click to copy, swipe toward the edge to dismiss, drag inward into another app or Command-drag to pin. Right-click to save or reveal in Finder. |
+| Use a preview | Scroll up or down over a preview to make it larger or smaller. Click to copy, swipe toward the edge to dismiss, drag inward into another app or Command-drag to pin. Right-click to save or reveal in Finder. |
 | Use a pin | Drag to move, scroll to zoom, Option-drag to pan and Shift-scroll to change opacity. Double-click toggles zoom. Press Escape or right-click and choose **Close Pin**. |
 | Edit a screenshot | [Mark Up & Export](#mark-up-a-screenshot). Command + Z undoes a mark. Command + S saves a copy. |
 
@@ -66,6 +66,7 @@ When you stop recording, CleanSnap saves the original MP4 and opens it in the ed
 
 ### Quick Access Overlay
 - **Pick any corner** — dock previews in **Bottom-Left**, **Bottom-Right**, **Top-Left**, or **Top-Right** from Settings or the system tray menu, stacking up to 4 recent captures cleanly.
+- **Scroll to resize** a preview in place. Scroll up to enlarge it or down to shrink it. Move away and back to show the action buttons again.
 - **Click to zoom** — click a preview and the screenshot grows into a large, zoomable window. The card stays in its corner, and `Esc` closes the zoomed view.
 - **Swipe to dismiss** — click-and-flick toward the screen edge (or two-finger horizontal swipe on a trackpad) to whoosh a preview away while keeping the saved file.
 - **Drag straight into apps** — drag a preview card inward to drop the screenshot directly into browsers, Slack, Discord, or Explorer (dismisses the card when accepted).
@@ -103,6 +104,7 @@ When you stop recording, CleanSnap saves the original MP4 and opens it in the ed
 | **Region Capture** | Precision cursor nudge (1px / 10px) | `Arrow keys` / `Shift + Arrow keys` |
 | **Region Capture** | Copy `#RRGGBB` hex color under cursor | `C` |
 | **Region Capture** | Cancel capture | `Esc` or `Right-click` |
+| **Quick Access Card** | Enlarge or shrink one preview in place | `Mouse wheel` |
 | **Quick Access Card** | Zoom the screenshot | `Click` (`Esc` to close) |
 | **Quick Access Card** | Drop image into Slack / Discord / browser / Explorer | Drag card inward into target app |
 | **Quick Access Card** | Dismiss preview (keeps file) | Swipe toward screen edge (or click `✕`) |

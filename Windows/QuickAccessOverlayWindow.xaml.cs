@@ -35,11 +35,13 @@ public partial class QuickAccessOverlayWindow : Window
     private int _hWheelAccum;
     private DateTime _lastHWheelTime = DateTime.MinValue;
     private HwndSource? _hwndSource;
+    private double _previewScale = 1;
 
     public CaptureResult Capture => _capture;
 
     public event Action<QuickAccessOverlayWindow, System.Windows.Point?>? PinRequested;
     public event Action<QuickAccessOverlayWindow>? ZoomRequested;
+    public event Action? PreviewResized;
     public event Action<QuickAccessOverlayWindow>? Dismissed;
 
     /// <summary>Where the thumbnail sits on screen in DIPs, so the zoomed window can grow out of it.</summary>
@@ -121,6 +123,26 @@ public partial class QuickAccessOverlayWindow : Window
         return IntPtr.Zero;
     }
 
+    private void CardBorder_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        if (_isDismissing || _isPointerDown || _isExternalDragging || e.Delta == 0) return;
+
+        var area = SystemParameters.WorkArea;
+        double limit = Math.Min((area.Width - 24) / Width, (area.Height - 24) / ActualHeight);
+        double scale = Math.Clamp(_previewScale * Math.Min(limit, Math.Pow(1.15, e.Delta / 120.0)), 0.75, 3);
+        double factor = scale / _previewScale;
+        _previewScale = scale;
+
+        // Keep the picture clear until the pointer returns for the hover actions.
+        HoverLayer.Visibility = DimensionsBadge.Visibility = Visibility.Collapsed;
+        PreviewSurface.MaxHeight *= factor;
+        PreviewImage.MaxHeight *= factor;
+        Width *= factor;
+        UpdateLayout();
+        PreviewResized?.Invoke();
+    }
+
     public void SetDockedPosition(double left, double top, bool animate = true)
     {
         _dockedPosition = new System.Windows.Point(left, top);
@@ -130,6 +152,8 @@ public partial class QuickAccessOverlayWindow : Window
         {
             Left = left;
             Top = top;
+            BeginAnimation(LeftProperty, null);
+            BeginAnimation(TopProperty, null);
             return;
         }
 
