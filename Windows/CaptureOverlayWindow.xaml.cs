@@ -594,8 +594,11 @@ public partial class CaptureOverlayWindow : Window
         DialogResult = true;
     }
 
-    private void CancelCapture()
+    internal void CancelCapture()
     {
+        _isDragging = false;
+        _pressedWindow = 0;
+        RootGrid.ReleaseMouseCapture();
         Result = null;
         DialogResult = false;
     }
