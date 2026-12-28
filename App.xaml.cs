@@ -15,6 +15,7 @@ public partial class App : System.Windows.Application
     private DispatcherTimer? _quitWhenIdle;
     private AppSettings _settings = null!;
     private GlobalHotkeyHook _hotkeyHook = null!;
+    private readonly MenuPasteHook _menuPasteHook = new();
     private DispatcherThread? _hookThread;
     private OverlayManager _overlayManager = null!;
     private WinForms.NotifyIcon? _trayIcon;
@@ -56,9 +57,11 @@ public partial class App : System.Windows.Application
             if (_settings.HidePreviewAfterPaste && ScreenshotStorageService.GetCurrentCopiedImage() is { } image)
                 Dispatcher.BeginInvoke(() => _overlayManager.DismissPreviewForImage(image));
         };
-        // Windows holds every keystroke on the computer until the hook answers, so it must never wait for the UI.
-        _hookThread = new DispatcherThread("Keyboard hook", ThreadPriority.Highest);
+        _menuPasteHook.Pasted += image => Dispatcher.BeginInvoke(() => _overlayManager.DismissPreviewForImage(image));
+        // Windows holds every keystroke and mouse event until the hooks answer, so they must never wait for the UI.
+        _hookThread = new DispatcherThread("Input hooks", ThreadPriority.Highest);
         _hookThread.Wait(() => _hotkeyHook.Install());
+        _hookThread.Wait(() => _menuPasteHook.SetEnabled(_settings.HidePreviewAfterPaste));
 
         InitializeTrayIcon();
 
@@ -379,6 +382,7 @@ public partial class App : System.Windows.Application
     private void ApplyUpdatedSettings()
     {
         _hookThread!.Wait(() => _hotkeyHook.Configure(_settings));
+        _hookThread.Wait(() => _menuPasteHook.SetEnabled(_settings.HidePreviewAfterPaste));
         _overlayManager.ReflowForSettings(_settings);
         if (_captureMenuItem is not null)
             _captureMenuItem.Text = $"Capture Region ({_settings.FormatHotkeyDisplay()})";
@@ -440,6 +444,7 @@ public partial class App : System.Windows.Application
     {
         _recording?.Cancel();
         _hookThread?.Wait(() => _hotkeyHook.Dispose());
+        _hookThread?.Wait(() => _menuPasteHook.Dispose());
         _hookThread?.Dispose();
         ScreenshotStorageService.Shutdown();
         if (_trayIcon is not null)

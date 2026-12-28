@@ -258,7 +258,7 @@
                             <CheckBox x:Name="AutoCorrectColorsCheck" Content="Auto-correct colors and contrast in captures"
                                       ToolTip="Reduce color casts and faded contrast after selection. The magnifier still shows original colors."/>
                             <CheckBox x:Name="ShowOverlayCheck" Content="Show the Quick Access preview"/>
-                            <CheckBox x:Name="HideAfterPasteCheck" Content="Hide Quick Access preview after paste (Ctrl+V)"/>
+                            <CheckBox x:Name="HideAfterPasteCheck" Content="Hide Quick Access preview after paste"/>
                             <CheckBox x:Name="ShowGuidelinesCheck" Content="Show crosshairs and edge alignment guides"/>
                             <CheckBox x:Name="ShowLoupeCheck" Content="Show the 8× magnifier and hex color"/>
                         </StackPanel>

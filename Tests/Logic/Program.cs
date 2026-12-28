@@ -27,6 +27,13 @@ Check(keys.ConsumeHeld(escape, false) && keys.ConsumeHeld(escape, true),
 Check(keys.EndSelection() && !keys.TryCancelSelection(escape) && cancellations == 1,
     "the next selection can finish and Escape then passes through");
 
+Check(MenuLabel.IsPaste("Paste", "") && MenuLabel.IsPaste("&Paste", "Ctrl+V") && MenuLabel.IsPaste("Paste Ctrl+V", "")
+    && MenuLabel.IsPaste("Paste Ctrl+Shift+V", "") && MenuLabel.IsPaste("Einfügen", "Strg+V"),
+    "recognize Paste with its shortcut in the name, separate or missing");
+Check(!MenuLabel.IsPaste("Copy", "Ctrl+C") && !MenuLabel.IsPaste("Paste as plain text Ctrl+Shift+V", "")
+    && !MenuLabel.IsPaste("Paste Special...", "Ctrl+Alt+V") && !MenuLabel.IsPaste("", ""),
+    "other menu items leave the preview open");
+
 var mode = new CaptureSelectionMode();
 mode.PressSpace(false);
 mode.ReleaseSpace();
@@ -89,7 +96,7 @@ bool HasLeft(string log) => Deskflow.HasLeft(new MemoryStream(Encoding.UTF8.GetB
 Check(HasLeft(enter + leave) && !HasLeft(leave + enter), "the last switch says which computer has the keyboard");
 Check(HasLeft(enter + leave + filler) && !HasLeft(leave + enter + filler), "find a switch far back in the log");
 Check(!HasLeft("") && !HasLeft(filler), "stay here when the log has no switch");
-Console.WriteLine("Passed shortcut, mode switching, window hit testing, frame padding, trim and Deskflow checks.");
+Console.WriteLine("Passed shortcut, paste menu, mode switching, window hit testing, frame padding, trim and Deskflow checks.");
 
 static void Check(bool condition, string message)
 {

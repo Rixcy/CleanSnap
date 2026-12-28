@@ -110,7 +110,7 @@ When you stop recording, CleanSnap saves the original MP4 and opens it in the ed
 ### Auto-Save & System Tray
 - Saves automatically to `%USERPROFILE%\screenshots` (`C:\Users\<You>\screenshots`) by default — customizable to any folder in Settings, with configurable PNG/JPEG format and filename prefix.
 - Optional auto-copy to clipboard (writes both DIB and lossless PNG streams so pasted screenshots stay crisp everywhere).
-- In Settings, enable **Hide Quick Access preview after paste (Ctrl+V)** to dismiss only the preview for the image still on the clipboard. The shortcut triggers dismissal even if the target app rejects the paste. Menu pastes leave previews open.
+- In Settings, enable **Hide Quick Access preview after paste** to dismiss only the preview for the image still on the clipboard. This works with Ctrl+V and with clicking Paste in a right-click menu, even if the target app rejects the paste. Toolbar buttons, Office’s paste option icons and menu items chosen with the keyboard leave previews open, as do apps that do not name their menu items to Windows accessibility tools.
 - **Sharing a keyboard through [Deskflow](https://github.com/deskflow/deskflow)?** Turn on **Leave the shortcut to the other computer while Deskflow controls it** in Settings, so the same keys can take a screenshot there. This needs Deskflow's background service on this PC.
 - Single-instance system tray app with **Recent Captures** history and a **Start with Windows** toggle.
 
@@ -183,7 +183,7 @@ This builds the checkout into `%LOCALAPPDATA%\CleanSnap\builds` and starts the n
 
 ### Capture checks
 
-Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, selection, hit testing, padding, trim and Deskflow checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and handing over to an update, clicks a preview card (windows appear briefly) and runs the export checks. Use `dotnet run --project Tests/CaptureTests.csproj -- --editor` to check image and video exports. It reopens a transparent screenshot and checks a moving subject, trim and stationary marks in MP4 and transparent MOV copies.
+Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for shortcut, paste menu, selection, hit testing, padding, trim and Deskflow checks. On Windows, `dotnet run --project Tests/CaptureTests.csproj` also checks screenshot pixels and handing over to an update, clicks a preview card (windows appear briefly) and runs the export checks. Use `dotnet run --project Tests/CaptureTests.csproj -- --editor` to check image and video exports. It reopens a transparent screenshot and checks a moving subject, trim and stationary marks in MP4 and transparent MOV copies.
 
 ### Publish a self-contained single-file executable
 ```powershell
