@@ -16,6 +16,22 @@ internal sealed class CaptureKeys
 {
     private readonly HashSet<int> _held = new();
     public CaptureShortcut Screenshot { get; set; }
+    private Action? _cancelSelection;
+
+    public void BeginSelection(Action cancel) => Interlocked.Exchange(ref _cancelSelection, cancel);
+
+    // The hook and mouse-up race for the same selection. Only one can finish it.
+    public bool EndSelection() => Interlocked.Exchange(ref _cancelSelection, null) != null;
+
+    public bool TryCancelSelection(int key)
+    {
+        if (key != 0x1B || Interlocked.Exchange(ref _cancelSelection, null) is not { } cancel)
+            return false;
+
+        _held.Add(key);
+        cancel();
+        return true;
+    }
 
     public bool ConsumeHeld(int key, bool released) => released ? _held.Remove(key) : _held.Contains(key);
 

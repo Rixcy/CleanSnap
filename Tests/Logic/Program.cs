@@ -14,6 +14,19 @@ Check(keys.TryPress(record) && keys.ConsumeHeld(0x35, false) && !keys.TryPress(r
 Check(keys.TryPress(shot) && keys.ConsumeHeld(0x34, true), "custom screenshot key remains independent");
 Check(keys.ConsumeHeld(0x35, true) && keys.TryPress(record), "release and press again to stop");
 
+const int escape = 0x1B;
+int cancellations = 0;
+Check(!keys.TryCancelSelection(escape), "leave Escape alone outside selection");
+keys.BeginSelection(() => cancellations++);
+Check(!keys.TryCancelSelection(0x20), "Space still switches selection mode");
+Check(keys.TryCancelSelection(escape) && cancellations == 1 && !keys.EndSelection(),
+    "Escape without window focus must defeat a pending mouse-up");
+keys.BeginSelection(() => cancellations++);
+Check(keys.ConsumeHeld(escape, false) && keys.ConsumeHeld(escape, true),
+    "consume repeats and release from the cancelled selection");
+Check(keys.EndSelection() && !keys.TryCancelSelection(escape) && cancellations == 1,
+    "the next selection can finish and Escape then passes through");
+
 var mode = new CaptureSelectionMode();
 mode.PressSpace(false);
 mode.ReleaseSpace();

@@ -244,8 +244,7 @@ public partial class App : System.Windows.Application
         _isCapturing = true;
         try
         {
-            if (delayMs > 0) await Task.Delay(delayMs);
-            var (target, screenshot) = SelectTarget(record);
+            var (target, screenshot) = await SelectTargetAsync(record, delayMs);
             if (target == null) return;
 
             if (record)
@@ -269,12 +268,30 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private (CaptureTarget? Target, CaptureResult? Screenshot) SelectTarget(bool record)
+    private async Task<(CaptureTarget? Target, CaptureResult? Screenshot)> SelectTargetAsync(bool record, int delayMs)
     {
-        var snapshot = ScreenCaptureService.CaptureVirtualScreen();
-        var overlay = new CaptureOverlayWindow(snapshot, _settings, record);
-        if (overlay.ShowDialog() != true || overlay.Result is not { } target)
-            return (null, null);
+        CaptureOverlayWindow? overlay = null;
+        VirtualScreenSnapshot snapshot;
+        bool completed;
+        bool cancelled = false;
+        _hotkeyHook.BeginSelection(() => Dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(() =>
+        {
+            cancelled = true;
+            if (overlay is { IsVisible: true }) overlay.CancelCapture();
+        })));
+        try
+        {
+            if (delayMs > 0) await Task.Delay(delayMs);
+            if (cancelled) return (null, null);
+            snapshot = ScreenCaptureService.CaptureVirtualScreen();
+            overlay = new CaptureOverlayWindow(snapshot, _settings, record);
+            if (overlay.ShowDialog() != true) return (null, null);
+        }
+        finally
+        {
+            completed = _hotkeyHook.EndSelection();
+        }
+        if (!completed || overlay.Result is not { } target) return (null, null);
         if (record || target.Window != 0) return (target, null);
 
         var bounds = target.Bounds;
