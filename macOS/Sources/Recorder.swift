@@ -11,6 +11,8 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     private var last: (pixels: CVPixelBuffer, time: CMTime)?
     private var window: CGWindowID?
     private var windowSize: CGSize?
+    private var windowShadow: WindowShadow?
+    private var margin: CGFloat = 0
     private var stopped: CMTime?
     private var failure: Error?
 
@@ -24,7 +26,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     /// Returns nil when stopped before the first frame.
-    func record(_ target: CaptureTarget, to folder: URL) async throws -> URL? {
+    func record(_ target: CaptureTarget, to folder: URL, shadow: Bool) async throws -> URL? {
         let config = SCStreamConfiguration()
         let filter: SCContentFilter
         let source: CGSize
@@ -38,10 +40,17 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
             filter = SCContentFilter(desktopIndependentWindow: picked)
             source = filter.pixels
             window = picked.windowID
+            if shadow {
+                windowShadow = WindowShadow()
+                margin = WindowShadow.margin(for: source)
+                config.pixelFormat = kCVPixelFormatType_32BGRA
+                config.backgroundColor = .clear
+            }
         }
-        let layout = RecordingLayout(source: source)
-        config.width = Int(layout.frame.width)
-        config.height = Int(layout.frame.height)
+        let layout = RecordingLayout(source: source, margin: margin)
+        let captureSize = windowShadow == nil ? layout.frame : layout.content
+        config.width = Int(captureSize.width)
+        config.height = Int(captureSize.height)
         config.destinationRect = CGRect(origin: .zero, size: layout.content)
         config.ignoreShadowsSingleWindow = true
         config.minimumFrameInterval = Self.frame
@@ -51,11 +60,12 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let temporary = folder.appendingPathComponent(".\(UUID().uuidString).mp4")
         writer = try AVAssetWriter(outputURL: temporary, fileType: .mp4)
+        let width = Int(layout.frame.width), height = Int(layout.frame.height)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: config.width, AVVideoHeightKey: config.height,
+            AVVideoWidthKey: width, AVVideoHeightKey: height,
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: min(40_000_000, max(500_000, config.width * config.height * 4))
+                AVVideoAverageBitRateKey: min(40_000_000, max(500_000, width * height * 4))
             ],
             AVVideoColorPropertiesKey: [
                 AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
@@ -64,7 +74,11 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
             ]
         ])
         input.expectsMediaDataInRealTime = true
-        adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
+        adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: windowShadow == nil ? nil : [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
+            kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+        ])
         writer.add(input)
         var saved = false
         defer { if !saved { try? FileManager.default.removeItem(at: temporary) } }
@@ -125,8 +139,18 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         let time = sample.presentationTimeStamp
         if last == nil { writer.startSession(atSourceTime: time) }
         guard adaptor.assetWriterInput.isReadyForMoreMediaData else { return }
-        guard adaptor.append(pixels, withPresentationTime: time) else { return finish(writer.error) }
-        last = (pixels, time)
+        var frame = pixels
+        if let windowShadow {
+            var output: CVPixelBuffer?
+            guard let pool = adaptor.pixelBufferPool,
+                  CVPixelBufferPoolCreatePixelBuffer(nil, pool, &output) == kCVReturnSuccess,
+                  let output else { return finish(CocoaError(.fileWriteUnknown)) }
+            do { try windowShadow.render(pixels, into: output, margin: margin) }
+            catch { return finish(error) }
+            frame = output
+        }
+        guard adaptor.append(frame, withPresentationTime: time) else { return finish(writer.error) }
+        last = (frame, time)
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) { queue.async { self.finish(error) } }

@@ -46,6 +46,12 @@ struct Settings: Codable {
     var corner = Corner.bottomLeft
     var timeout = 0
     var login = false
+    // Preferences saved before window shadows have no value for this key.
+    private var savedWindowShadow: Bool?
+    var windowShadow: Bool {
+        get { savedWindowShadow ?? true }
+        set { savedWindowShadow = newValue }
+    }
 }
 
 // View points and source pixels both start at the top left. Round edges
@@ -122,10 +128,11 @@ struct RecordingLayout {
     let content: CGSize
     let frame: CGSize
 
-    init(source: CGSize) {
-        let scale = min(1, 4096 / max(source.width, source.height), 2304 / min(source.width, source.height))
+    init(source: CGSize, margin: CGFloat = 0) {
+        let scale = min(1, (4096 - 2 * margin) / max(source.width, source.height),
+                        (2304 - 2 * margin) / min(source.width, source.height))
         content = CGSize(width: (source.width * scale).rounded(), height: (source.height * scale).rounded())
-        func pad(_ length: CGFloat) -> CGFloat { max(64, (length / 2).rounded(.up) * 2) }
+        func pad(_ length: CGFloat) -> CGFloat { max(64, (length / 2).rounded(.up) * 2 + 2 * margin) }
         frame = CGSize(width: pad(content.width), height: pad(content.height))
     }
 }

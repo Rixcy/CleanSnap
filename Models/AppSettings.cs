@@ -10,6 +10,7 @@ public sealed class AppSettings
     public bool AutoSave { get; set; } = true;
     public bool AutoCopyToClipboard { get; set; } = true;
     public bool AutoCorrectColors { get; set; } = false;
+    public bool WindowShadow { get; set; } = true;
     public bool ShowQuickAccessOverlay { get; set; } = true;
     public bool HidePreviewAfterPaste { get; set; }
     public string OverlayCorner { get; set; } = "BottomLeft"; // BottomLeft, BottomRight, TopLeft, TopRight

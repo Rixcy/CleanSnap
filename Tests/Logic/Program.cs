@@ -83,6 +83,24 @@ for (int y = 0; y < layout.Height; y++)
 Check(new RecordingLayout(new Size(4, 5)).Pad(new byte[80]).Length == 64 * 64 * 4,
     "pad a tiny capture to encoder size");
 
+foreach (bool recording in new[] { false, true })
+{
+    var source = new Size(107, 65);
+    var shadow = new WindowShadow(source, recording);
+    var window = new byte[source.Width * source.Height * 4];
+    window.AsSpan(4).Fill(255); // One transparent corner, otherwise white.
+    var image = shadow.Render(window);
+    int left = (shadow.Size.Width - source.Width) / 2, top = (shadow.Size.Height - source.Height) / 2;
+    byte Blue(int x, int y) => image[(y * shadow.Size.Width + x) * 4];
+    int bottom = top + source.Height;
+    Check(Blue(left, top) > 150 && Blue(left, top) < 255 && Blue(left + 1, top) == 255 &&
+        Blue(left + source.Width - 1, bottom - 1) == 255, "blend the transparent corner and keep all window pixels");
+    Check(Blue(left + 50, bottom) < Blue(left + 50, top - 1) && Blue(left + 50, top - 1) < Blue(0, 0),
+        "shadow fades toward the outside and is darker underneath");
+    Check(!recording || (shadow.Size.Width % 2 == 0 && shadow.Size.Height % 2 == 0 && image[^4] == image[0]),
+        "fill the even recording frame to the last pixel");
+}
+
 var duration = TimeSpan.FromSeconds(9);
 var range = new ClipRange(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(6));
 Check(range.IsValid(duration) && range.Length == TimeSpan.FromSeconds(4), "trim both ends");

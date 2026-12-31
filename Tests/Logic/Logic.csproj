@@ -11,5 +11,6 @@
     <Compile Include="../../Models/MenuLabel.cs" />
     <Compile Include="../../Models/RecordingLayout.cs" />
     <Compile Include="../../Services/Deskflow.cs" />
+    <Compile Include="../../Services/WindowShadow.cs" />
   </ItemGroup>
 </Project>

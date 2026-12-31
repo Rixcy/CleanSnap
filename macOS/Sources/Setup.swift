@@ -55,6 +55,7 @@ final class SetupModel: ObservableObject {
     func stopRecording() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        if recording { message = "" }
         recording = false
     }
 
@@ -76,16 +77,24 @@ final class SetupModel: ObservableObject {
                 self.message = "Use Control, Option or Command with a letter or number."
                 return nil
             }
-            self.draft.shortcut = Shortcut(code: UInt32(event.keyCode),
+            self.accept(Shortcut(code: UInt32(event.keyCode),
                 modifiers: active.reduce(UInt32(0)) { $0 | UInt32($1.1) },
-                label: (active.map { $0.2 } + [letter]).joined(separator: " + "))
-            self.message = ""
-            self.stopRecording()
+                label: (active.map { $0.2 } + [letter]).joined(separator: " + ")))
             return nil
         }
     }
 
+    func accept(_ shortcut: Shortcut) {
+        guard shortcut.code != Shortcut.record.code || shortcut.modifiers != Shortcut.record.modifiers else {
+            message = "That shortcut starts and stops recordings. Choose another one."
+            return
+        }
+        draft.shortcut = shortcut
+        stopRecording()
+    }
+
     func requestAccess() {
+        stopRecording()
         allowed = CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess()
         if !allowed {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
@@ -96,7 +105,8 @@ final class SetupModel: ObservableObject {
     func advance(defaults: Bool = false) {
         stopRecording()
         message = ""
-        if !CGPreflightScreenCaptureAccess() {
+        allowed = CGPreflightScreenCaptureAccess()
+        if !allowed {
             page = 0
             requestAccess()
             guard allowed else { return }
@@ -130,53 +140,129 @@ struct SnapButton: ButtonStyle {
     }
 }
 
+// Keep keyboard navigation, but follow the button's rounded edge instead of the rectangular system ring.
+private struct SetupButton: ViewModifier {
+    var primary = false
+    @FocusState private var focused: Bool
+    @State private var hovered = false
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(SnapButton(primary: primary))
+            .focused($focused)
+            .focusEffectDisabled()
+            .overlay {
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(.white.opacity(enabled && hovered ? 0.08 : 0))
+                    .strokeBorder(primary ? Color.white : Color.snap, lineWidth: focused ? 2 : 0)
+                    .allowsHitTesting(false)
+            }
+            .onHover { hovered = $0 }
+    }
+}
+
 @MainActor
 struct SetupView: View {
     @ObservedObject var model: SetupModel
     let firstRun: Bool
     private let steps = ["Capture", "Save folder", "Quick Access"]
+    private let muted = Color(rgb: 0xa6b5c9)
+    private let divider = Color(rgb: 0x2b394f)
 
     private func hint(_ text: String) -> some View {
-        Text(text).font(.system(size: 12.5)).lineSpacing(3)
-            .foregroundStyle(Color(rgb: 0xa6b5c9)).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.system(size: 13)).lineSpacing(2)
+            .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func heading(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            if model.message.isEmpty {
+                hint(detail)
+            } else {
+                Label(model.message, systemImage: "exclamationmark.circle")
+                    .foregroundStyle(Color(rgb: 0xfbbf67)).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func shortcutRow(_ title: String, icon: String, shortcut: Shortcut, listening: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).foregroundStyle(Color.snap).frame(width: 18).accessibilityHidden(true)
+            Text(title).fontWeight(.medium).frame(width: 86, alignment: .leading)
+            if listening {
+                Text("Press new shortcut…").foregroundStyle(Color.snap)
+            } else {
+                let keys = shortcut.label.components(separatedBy: " + ")
+                let symbols = ["Control": "⌃", "Option": "⌥", "Shift": "⇧", "Command": "⌘"]
+                HStack(spacing: 4) {
+                    ForEach(keys, id: \.self) { key in
+                        Text(keys.count > 3 ? symbols[key] ?? key : key).font(.system(size: 12, weight: .medium))
+                            .padding(.horizontal, 7).frame(minWidth: 25, minHeight: 25)
+                            .background(Color(rgb: 0x202e43), in: RoundedRectangle(cornerRadius: 5))
+                            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color(rgb: 0x3b4b63)))
+                    }
+                }.fixedSize().accessibilityElement(children: .ignore).accessibilityLabel(shortcut.label)
+            }
+        }
     }
 
     private var capture: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Screenshot shortcut").font(.system(size: 16, weight: .semibold))
-            hint("Press the shortcut or choose Capture Region from the CleanSnap menu bar icon. Then drag to select an area, or tap Space and click a window. To record instead, press \(Shortcut.record.label), and press it again to stop.")
-            HStack(spacing: 6) {
-                Text(model.recording ? "Press shortcut…" : model.draft.shortcut.label)
-                    .font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.snap)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button(model.recording ? "Cancel" : "Change…") {
-                    if model.recording { model.stopRecording() } else { model.record() }
-                }
-                Button("Default") { model.stopRecording(); model.draft.shortcut = Shortcut(); model.message = "" }
+        VStack(alignment: .leading, spacing: 16) {
+            heading("Capture shortcuts", model.recording ? "Press a shortcut, or press Escape to cancel."
+                    : "Drag to select an area, or press Space and click a window.")
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    shortcutRow("Screenshot", icon: "camera", shortcut: model.draft.shortcut, listening: model.recording)
+                    Spacer(minLength: 0)
+                    Button(model.recording ? "Cancel" : "Change…") {
+                        if model.recording { model.stopRecording() } else { model.record() }
+                    }.modifier(SetupButton()).fixedSize()
+                    Button {
+                        model.stopRecording()
+                        model.draft.shortcut = Shortcut()
+                        model.message = ""
+                    } label: { Image(systemName: "arrow.counterclockwise") }
+                        .modifier(SetupButton()).disabled(model.draft.shortcut == Shortcut() && !model.recording)
+                        .help("Restore the default screenshot shortcut").accessibilityLabel("Restore default shortcut")
+                }.frame(minHeight: 51)
+                divider.frame(height: 1)
+                HStack {
+                    shortcutRow("Recording", icon: "video", shortcut: .record)
+                    Spacer()
+                    hint("Press again to stop")
+                }.frame(minHeight: 48)
             }
-            .padding(12).background(Color.ink, in: RoundedRectangle(cornerRadius: 8))
-            .padding(.vertical, 13)
-            Label(model.allowed ? "Screen capture allowed" : "Allow screen capture",
-                  systemImage: model.allowed ? "checkmark.circle.fill" : "lock")
-                .font(.system(size: 15, weight: .semibold))
-            if !model.allowed {
-                hint("Turn on Screen Recording for CleanSnap in System Settings to take screenshots and record. Your captures stay on this Mac.")
-                Button(model.message.isEmpty ? "Open System Settings…" : "Retry access") { model.requestAccess() }
-                    .padding(.top, 8)
-            } else {
-                hint("Your captures stay on this Mac.")
+            .padding(.horizontal, 13).background(Color.ink, in: RoundedRectangle(cornerRadius: 10))
+            Toggle("Add a shadow to window captures", isOn: $model.draft.windowShadow)
+                .help("Add a light background and soft shadow to window screenshots and recordings.")
+            divider.frame(height: 1)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Label(model.allowed ? "Screen capture allowed" : "Allow screen capture",
+                          systemImage: model.allowed ? "checkmark.circle.fill" : "lock.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(model.allowed ? Color(rgb: 0x5ee3ab) : Color(rgb: 0xfbbf67))
+                    if !model.allowed { hint("Turn on Screen Recording for CleanSnap in System Settings.") }
+                }
+                Spacer(minLength: 0)
+                if model.allowed {
+                    hint("Your captures stay on this Mac.")
+                } else {
+                    Button("Open System Settings…") { model.requestAccess() }.modifier(SetupButton()).fixedSize()
+                }
             }
         }
     }
 
     private var storage: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Captures folder").font(.system(size: 16, weight: .semibold))
+            heading("Captures folder", "Recordings always save here, even when screenshot auto-save is off.")
             HStack {
-                Image(systemName: "folder").foregroundStyle(Color.snap)
-                Text(model.draft.folder.path).lineLimit(2).truncationMode(.middle)
-                Spacer()
+                Image(systemName: "folder.fill").font(.system(size: 17)).foregroundStyle(Color.snap)
+                Text(model.draft.folder.path).lineLimit(2).truncationMode(.middle).help(model.draft.folder.path)
+                Spacer(minLength: 0)
                 Button("Choose…") {
                     let panel = NSOpenPanel()
                     panel.canChooseDirectories = true
@@ -184,33 +270,51 @@ struct SetupView: View {
                     panel.canCreateDirectories = true
                     panel.directoryURL = model.draft.folder
                     if panel.runModal() == .OK, let folder = panel.url { model.draft.folder = folder }
-                }
+                }.modifier(SetupButton()).fixedSize()
             }
-            .padding(12).background(Color.ink, in: RoundedRectangle(cornerRadius: 8))
+            .padding(13).background(Color.ink, in: RoundedRectangle(cornerRadius: 10))
             Toggle("Save each screenshot to this folder", isOn: $model.draft.autoSave)
             Toggle("Copy each screenshot to the clipboard", isOn: $model.draft.autoCopy)
-            Picker("Screenshot format", selection: $model.draft.jpeg) {
-                Text("PNG").tag(false)
-                Text("JPEG").tag(true)
-            }.pickerStyle(.segmented).tint(Color(rgb: 0x0369a1))
+            divider.frame(height: 1)
+            HStack {
+                Text("Screenshot format")
+                Spacer()
+                Picker("Screenshot format", selection: $model.draft.jpeg) {
+                    Text("PNG").tag(false)
+                    Text("JPEG").tag(true)
+                }.labelsHidden().pickerStyle(.segmented)
+            }
         }
     }
 
     private var previews: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Preview corner").font(.system(size: 16, weight: .semibold))
-            hint("Swipe to the edge to dismiss. Drag into another app or Command-drag to pin.")
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
+            heading("Preview corner", "Drag a preview into another app, Command-drag to pin it, or swipe it away.")
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 ForEach(Corner.allCases, id: \.self) { corner in
-                    Button { model.draft.corner = corner } label: { Text(corner.rawValue).frame(maxWidth: .infinity) }
-                        .buttonStyle(SnapButton(primary: model.draft.corner == corner))
-                        .accessibilityAddTraits(model.draft.corner == corner ? .isSelected : [])
+                    let selected = model.draft.corner == corner
+                    Button { model.draft.corner = corner } label: {
+                        HStack(spacing: 9) {
+                            Image(systemName: "arrow.\(corner.top ? "up" : "down").\(corner.left ? "left" : "right")")
+                                .accessibilityHidden(true)
+                            Text(corner.rawValue)
+                            Spacer()
+                            if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                        }.padding(.vertical, 3)
+                    }
+                    .modifier(SetupButton(primary: selected))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            Picker("Dismiss previews", selection: $model.draft.timeout) {
-                Text("Manually").tag(0)
-                ForEach([5, 10, 30, 60], id: \.self) { Text("\($0) seconds").tag($0) }
+            HStack {
+                Text("Dismiss previews")
+                Spacer()
+                Picker("Dismiss previews", selection: $model.draft.timeout) {
+                    Text("Manually").tag(0)
+                    ForEach([5, 10, 30, 60], id: \.self) { Text("After \($0) seconds").tag($0) }
+                }.labelsHidden().fixedSize()
             }
+            divider.frame(height: 1)
             Toggle("Open CleanSnap at login", isOn: $model.draft.login)
         }
     }
@@ -222,32 +326,47 @@ struct SetupView: View {
             }
             HStack(spacing: 8) {
                 ForEach(steps.indices, id: \.self) { i in
-                    if i > 0 { Rectangle().fill(Color(rgb: 0x334155)).frame(height: 1) }
-                    Text("\(i + 1)").font(.system(size: 12, weight: .bold)).frame(width: 22, height: 22)
-                        .foregroundStyle(model.page == i ? Color.ink : Color(rgb: 0xa6b5c9))
-                        .background(model.page == i ? Color.snap : Color(rgb: 0x1e293b), in: Circle())
+                    if i > 0 { (i <= model.page ? Color.snap.opacity(0.55) : divider).frame(height: 1) }
+                    Group {
+                        if i < model.page { Image(systemName: "checkmark") }
+                        else { Text("\(i + 1)") }
+                    }
+                    .font(.system(size: 12, weight: .bold)).frame(width: 22, height: 22)
+                    .foregroundStyle(model.page == i ? Color.ink : i < model.page ? Color.snap : muted)
+                    .background(model.page == i ? Color.snap : Color(rgb: 0x1e293b), in: Circle())
+                    .accessibilityHidden(true)
                     Text(steps[i]).font(.system(size: 13, weight: .semibold)).fixedSize()
-                        .foregroundStyle(model.page == i ? .white : Color(rgb: 0xa6b5c9))
+                        .foregroundStyle(model.page == i ? .white : muted)
+                        .accessibilityLabel("Step \(i + 1) of \(steps.count): \(steps[i])")
                         .accessibilityAddTraits(model.page == i ? .isSelected : [])
                 }
             }.padding(.horizontal, 24).padding(.vertical, 16)
-            VStack(alignment: .leading, spacing: 12) {
+            Group {
                 if model.page == 0 { capture } else if model.page == 1 { storage } else { previews }
-                if !model.message.isEmpty { Text(model.message).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
             }
-            .padding(19).frame(maxWidth: .infinity, minHeight: 264, alignment: .topLeading)
+            .padding(20).frame(maxWidth: .infinity, minHeight: 282, alignment: .topLeading)
             .background(Color(rgb: 0x111827), in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(rgb: 0x263348)))
             .padding(.horizontal, 18)
             HStack {
-                if firstRun { Button("Use Defaults") { model.advance(defaults: true) } }
+                if firstRun { Button("Use Defaults") { model.advance(defaults: true) }.modifier(SetupButton()) }
                 Spacer()
-                if model.page > 0 { Button("Back") { model.page -= 1 } }
-                Button(model.page == 2 ? "Save" : "Next →") { model.advance() }.buttonStyle(SnapButton(primary: true))
+                if model.page > 0 { Button("Back") { model.page -= 1 }.modifier(SetupButton()) }
+                Button { model.advance() } label: {
+                    HStack(spacing: 7) {
+                        Text(model.page == 2 ? "Save" : "Next")
+                        Image(systemName: model.page == 2 ? "checkmark" : "arrow.right").accessibilityHidden(true)
+                    }
+                }.modifier(SetupButton(primary: true)).keyboardShortcut(.defaultAction)
             }.padding(18)
         }
-        .buttonStyle(SnapButton()).foregroundStyle(.white).tint(.snap).preferredColorScheme(.dark)
+        .foregroundStyle(.white).tint(.snap).preferredColorScheme(.dark)
         .frame(width: 560).fixedSize(horizontal: false, vertical: true).background(Color.ink)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            let allowed = CGPreflightScreenCaptureAccess()
+            if allowed && !model.allowed { model.message = "" }
+            model.allowed = allowed
+        }
         .onDisappear { model.stopRecording() }
     }
 }

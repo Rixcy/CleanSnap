@@ -51,6 +51,7 @@ public partial class SettingsWindow : Window
 
         AutoSaveCheck.IsChecked = _settings.AutoSave;
         AutoCopyCheck.IsChecked = _settings.AutoCopyToClipboard;
+        WindowShadowCheck.IsChecked = _settings.WindowShadow;
         AutoCorrectColorsCheck.IsChecked = _settings.AutoCorrectColors;
         ShowOverlayCheck.IsChecked = _settings.ShowQuickAccessOverlay;
         HideAfterPasteCheck.IsChecked = _settings.HidePreviewAfterPaste;
@@ -235,6 +236,7 @@ public partial class SettingsWindow : Window
 
         _settings.AutoSave = AutoSaveCheck.IsChecked == true;
         _settings.AutoCopyToClipboard = AutoCopyCheck.IsChecked == true;
+        _settings.WindowShadow = WindowShadowCheck.IsChecked == true;
         _settings.AutoCorrectColors = AutoCorrectColorsCheck.IsChecked == true;
         _settings.ShowQuickAccessOverlay = ShowOverlayCheck.IsChecked == true;
         _settings.HidePreviewAfterPaste = HideAfterPasteCheck.IsChecked == true;

@@ -11,9 +11,9 @@ namespace CleanSnap.Services;
 
 internal static class VideoRecorder
 {
-    public static async Task<bool> RecordAsync(CaptureTarget target, string path, CancellationToken stop)
+    public static async Task<bool> RecordAsync(CaptureTarget target, string path, bool shadow, CancellationToken stop)
     {
-        using var window = target.Window == 0 ? null : new WindowCapture(target.Window, includeCursor: true);
+        using var window = target.Window == 0 ? null : new WindowCapture(target.Window, recording: true, shadow);
         using var region = window == null ? new RegionFrame(target.Bounds) : null;
         var layout = new RecordingLayout(window?.Size ?? target.Bounds.Size);
         var temporary = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.mp4");

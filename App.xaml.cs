@@ -259,7 +259,8 @@ public partial class App : System.Windows.Application
             else
             {
                 uint? copyAt = _settings.AutoCopyToClipboard ? NativeMethods.GetClipboardSequenceNumber() : null;
-                screenshot ??= await ScreenCaptureService.CaptureWindowAsync(target.Value.Window, _settings.AutoCorrectColors);
+                screenshot ??= await ScreenCaptureService.CaptureWindowAsync(target.Value.Window,
+                    _settings.AutoCorrectColors, _settings.WindowShadow);
                 HandleCaptureCompleted(screenshot, copyAt);
             }
         }
@@ -325,7 +326,7 @@ public partial class App : System.Windows.Application
             // Let the compositor retire the selection overlay before reading live screen pixels.
             await Task.Delay(100);
             if (stop.IsCancellationRequested) return;
-            bool saved = await Task.Run(() => VideoRecorder.RecordAsync(target, path, stop.Token));
+            bool saved = await Task.Run(() => VideoRecorder.RecordAsync(target, path, _settings.WindowShadow, stop.Token));
             if (saved && !_quitAfterSaving)
             {
                 if (!stop.IsCancellationRequested)

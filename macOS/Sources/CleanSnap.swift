@@ -30,8 +30,17 @@ final class CleanSnap: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
 
         let saved = UserDefaults.standard.data(forKey: preferences).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
         previews.settings = saved ?? Settings()
-        hotKey.action = { [weak self] in self?.startCapture() }
-        recordKey.action = { [weak self] in self?.record() }
+        // Registered shortcuts go to Carbon instead of the setup window's key-down monitor.
+        hotKey.action = { [weak self] in
+            guard let self else { return }
+            if let model, model.recording { model.accept(previews.settings.shortcut) }
+            else { startCapture() }
+        }
+        recordKey.action = { [weak self] in
+            guard let self else { return }
+            if let model, model.recording && recorder == nil { model.accept(.record) }
+            else { record() }
+        }
         if !hotKey.register(previews.settings.shortcut) {
             openSetup(message: "This shortcut is unavailable. Choose another shortcut.")
         } else if saved == nil { openSetup() }
@@ -92,7 +101,7 @@ final class CleanSnap: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         busy = true
         Task {
             do {
-                let target = try await capture.select(recording: recording)
+                let target = try await capture.select(recording: recording, shadow: previews.settings.windowShadow)
                 busy = false
                 if case .image(let image) = target { previews.add(image) }
                 else if let target { try await record(target) }
@@ -116,7 +125,7 @@ final class CleanSnap: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         }
         // Let the selection overlay leave the screen first.
         try await Task.sleep(for: .milliseconds(100))
-        if let file = try await recorder.record(target, to: previews.settings.folder), !quitting {
+        if let file = try await recorder.record(target, to: previews.settings.folder, shadow: previews.settings.windowShadow), !quitting {
             try await previews.add(movie: file)
         }
     }

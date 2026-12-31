@@ -20,7 +20,7 @@ final class RegionCapture {
     fileprivate var mode = SelectionMode() { didSet { panels.forEach { $0.contentView?.needsDisplay = true } } }
 
     /// Returns nil when cancelled. A recording gets the chosen region or window, a screenshot its image.
-    func select(recording: Bool) async throws -> CaptureTarget? {
+    func select(recording: Bool, shadow: Bool) async throws -> CaptureTarget? {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let windows = Self.frontToBack(content.windows)
         var frames: [(NSScreen, SCDisplay, CGImage)] = []
@@ -64,7 +64,8 @@ final class RegionCapture {
         }
         let target = await withCheckedContinuation { completion = $0 }
         guard !recording, case .window(let window) = target else { return target }
-        return .image(try await Self.image(of: window))
+        let image = try await Self.image(of: window)
+        return .image(shadow ? try WindowShadow().render(image) : image)
     }
 
     // The window server lists windows front to back. ScreenCaptureKit does not promise an order.

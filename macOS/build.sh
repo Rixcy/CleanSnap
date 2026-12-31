@@ -23,7 +23,7 @@ contents="$app/Contents"
 icons="$work/CleanSnap.iconset"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$icons" dist
 
-xcrun swiftc macOS/Sources/{CaptureModel,Markup}.swift macOS/Tests/main.swift -o "$work/tests"
+xcrun swiftc macOS/Sources/{CaptureModel,Markup,WindowShadow}.swift macOS/Tests/main.swift -o "$work/tests"
 "$work/tests"
 for arch in arm64 x86_64; do
     xcrun --sdk macosx swiftc -swift-version 5 -target "$arch-apple-macosx14.0" -O \

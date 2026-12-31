@@ -2,6 +2,12 @@
 
 [Mark up a screenshot](#mark-up-a-screenshot) · [Remove a background](#remove-a-background) · [macOS](#macos) · [Windows setup](#download--install) · [Edit a recording](#edit-a-recording) · [Windows shortcuts](#windows-shortcuts--gestures) · [Build on Windows](#build-from-source)
 
+## Window shadows
+
+Tap **Space** and click a window to capture it with a soft shadow on a light grey background. The shadow appears in pasted screenshots, saved images and recordings. Dragging to select an area leaves it unframed.
+
+For just the window, turn off **Add a shadow to window captures** in **Settings → Capture & Quick Access** on Windows or **Settings → Capture** on Mac. The change applies to future captures.
+
 ## Mark up a screenshot
 
 On Windows or Mac, right-click a screenshot preview or pin and choose **Mark Up & Export…**. You can also find this action under **Recent Captures**, even after dismissing the preview.
@@ -65,7 +71,7 @@ The script tests selection, markup and saved image files, builds both architectu
 
 To sign and notarize with a Developer ID Application certificate in your keychain, set `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID` for an App Store Connect API key, then add `--notarize` after the version. GitHub Actions builds only the Windows files for a release. `bash scripts/deploy.sh` publishes the next version from main. It stops before tagging if the notarized Mac ZIP for that version isn’t in `dist`, and adds the ZIP to the release once the Windows build finishes. If that last step fails, run `bash scripts/release-mac.sh v1.2.3`.
 
-For just the tests on a Mac, run `cat macOS/Sources/{CaptureModel,Markup}.swift macOS/Tests/main.swift | swift -`.
+For just the tests on a Mac, run `cat macOS/Sources/{CaptureModel,Markup,WindowShadow}.swift macOS/Tests/main.swift | swift -`.
 
 ## Windows features
 

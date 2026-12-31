@@ -15,18 +15,28 @@ internal sealed class WindowCapture : IDisposable
     private readonly IDirect3DDevice _device;
     private readonly Direct3D11CaptureFramePool _pool;
     private readonly GraphicsCaptureSession _session;
+    private readonly Size _sourceSize;
+    private readonly WindowShadow? _shadow;
+    private readonly bool _autoCorrectColors;
+    private readonly byte[]? _scratch;
     private volatile bool _closed;
     private byte[]? _lastFrame;
-    public Size Size { get; }
+    public Size Size => _shadow?.Size ?? _sourceSize;
 
-    public WindowCapture(nint hwnd, bool includeCursor)
+    public WindowCapture(nint hwnd, bool recording, bool shadow, bool autoCorrectColors = false)
     {
         if (!GraphicsCaptureSession.IsSupported())
             throw new InvalidOperationException("Window capture is unavailable. Drag a region instead.");
 
         _item = CreateItem(hwnd);
         var size = _item.Size;
-        Size = new Size(size.Width, size.Height);
+        _sourceSize = new Size(size.Width, size.Height);
+        _autoCorrectColors = autoCorrectColors;
+        if (shadow)
+        {
+            _shadow = new WindowShadow(_sourceSize, recording);
+            _scratch = new byte[checked(size.Width * size.Height * 4)];
+        }
         _device = CreateDevice();
         try
         {
@@ -34,7 +44,7 @@ internal sealed class WindowCapture : IDisposable
                 DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, size);
             _session = _pool.CreateCaptureSession(_item);
             _item.Closed += OnClosed;
-            _session.IsCursorCaptureEnabled = includeCursor;
+            _session.IsCursorCaptureEnabled = recording;
             _session.StartCapture();
         }
         catch
@@ -59,14 +69,15 @@ internal sealed class WindowCapture : IDisposable
                 continue;
             }
 
-            if (frame.ContentSize.Width != Size.Width || frame.ContentSize.Height != Size.Height)
+            if (frame.ContentSize.Width != _sourceSize.Width || frame.ContentSize.Height != _sourceSize.Height)
                 return null;
 
             using var bitmap = await SoftwareBitmap.CreateCopyFromSurfaceAsync(frame.Surface);
-            var pixels = new byte[checked(Size.Width * Size.Height * 4)];
+            var pixels = _scratch ?? new byte[checked(_sourceSize.Width * _sourceSize.Height * 4)];
             bitmap.CopyToBuffer(pixels.AsBuffer());
-            _lastFrame = pixels;
-            return pixels;
+            if (_autoCorrectColors) ColorCorrection.Apply(pixels);
+            _lastFrame = _shadow?.Render(pixels) ?? pixels;
+            return _lastFrame;
         }
         return null;
     }

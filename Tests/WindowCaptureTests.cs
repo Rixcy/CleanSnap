@@ -23,7 +23,7 @@ static class WindowCaptureTests
             cover.Owner = target;
             await ShowAsync(cover);
 
-            var capture = await ScreenCaptureService.CaptureWindowAsync(selected.Window, autoCorrectColors: false);
+            var capture = await ScreenCaptureService.CaptureWindowAsync(selected.Window, autoCorrectColors: false, shadow: false);
             int width = capture.PixelWidth, height = capture.PixelHeight;
             if (width != selected.Bounds.Width || height != selected.Bounds.Height)
                 throw new Exception($"Captured {width} x {height} instead of the full window {selected.Bounds.Size}.");
@@ -35,10 +35,11 @@ static class WindowCaptureTests
             // Recordings open the same window on a background thread, with the cursor enabled.
             await Task.Run(async () =>
             {
-                using var recording = new WindowCapture(hwnd, includeCursor: true);
+                using var recording = new WindowCapture(hwnd, recording: true, shadow: true);
                 var frame = await recording.ReadAsync(CancellationToken.None);
-                if (frame?.Length != width * height * 4)
-                    throw new Exception("The recording did not receive a full window frame.");
+                if (recording.Size.Width <= width || recording.Size.Height <= height ||
+                    frame?.Length != recording.Size.Width * recording.Size.Height * 4)
+                    throw new Exception("The recording did not receive the window and its shadow.");
             });
             Console.WriteLine($"Captured the covered green window ({width} x {height}) and read a recording frame.");
         }

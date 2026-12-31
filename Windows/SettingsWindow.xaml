@@ -255,6 +255,8 @@
                             <TextBlock Text="Capture &amp; Quick Access" Style="{StaticResource Heading}"/>
                             <CheckBox x:Name="AutoSaveCheck" Content="Save each capture to the screenshots folder"/>
                             <CheckBox x:Name="AutoCopyCheck" Content="Copy each image to the clipboard"/>
+                            <CheckBox x:Name="WindowShadowCheck" Content="Add a shadow to window captures"
+                                      ToolTip="Add a light background and soft shadow to window screenshots and recordings."/>
                             <CheckBox x:Name="AutoCorrectColorsCheck" Content="Auto-correct colors and contrast in captures"
                                       ToolTip="Reduce color casts and faded contrast after selection. The magnifier still shows original colors."/>
                             <CheckBox x:Name="ShowOverlayCheck" Content="Show the Quick Access preview"/>

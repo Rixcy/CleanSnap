@@ -49,6 +49,9 @@ for (source, content, frame) in [
     assert(layout.content == CGSize(width: content.0, height: content.1))
     assert(layout.frame == CGSize(width: frame.0, height: frame.1))
 }
+let framed = RecordingLayout(source: CGSize(width: 2160, height: 3840), margin: 80)
+assert(framed.frame.width <= 2304 && framed.frame.height <= 4096)
+assert(framed.content.width == 2144 && framed.frame.height >= framed.content.height + 160)
 let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 defer { try? FileManager.default.removeItem(at: folder) }
 let now = Date()
@@ -61,7 +64,10 @@ var settings = Settings()
 settings.corner = .topRight
 settings.folder = folder
 let saved = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings))
-assert(saved.corner == .topRight && saved.folder == folder && saved.shortcut == Shortcut())
+assert(saved.corner == .topRight && saved.folder == folder && saved.shortcut == Shortcut() && saved.windowShadow)
+settings.windowShadow = false
+let disabled = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings))
+assert(!disabled.windowShadow)
 print("Passed selection, nudging, corner gestures, file collisions, formats and preferences")
 
 #if canImport(SwiftUI)
@@ -86,6 +92,12 @@ let canvas = CGContext(data: nil, width: 317, height: 183, bitsPerComponent: 8, 
 canvas.setFillColor(CGColor(gray: 1, alpha: 1))
 canvas.fill(CGRect(x: 0, y: 0, width: 317, height: 183))
 let source = canvas.makeImage()!
+let shadowed = NSBitmapImageRep(cgImage: try WindowShadow().render(source))
+let inset = (shadowed.pixelsHigh - source.height) / 2
+func brightness(_ y: Int) -> CGFloat { shadowed.colorAt(x: 100, y: y)!.usingColorSpace(.sRGB)!.redComponent }
+assert(inset > 0 && shadowed.pixelsWide == source.width + 2 * inset)
+assert(brightness(inset) > 0.99 && brightness(inset + source.height - 1) > 0.99)
+assert(brightness(inset + source.height) < brightness(inset - 1) && brightness(inset - 1) < brightness(0))
 var line = Path()
 line.move(to: CGPoint(x: 16, y: 20))
 line.addLine(to: CGPoint(x: 90, y: 20))
