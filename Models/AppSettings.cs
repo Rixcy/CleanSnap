@@ -28,6 +28,12 @@ public sealed class AppSettings
     public bool HotkeyShift { get; set; } = true;
     public int HotkeyVirtualKey { get; set; } = 0x53; // 'S'
 
+    internal CaptureShortcut ScreenshotShortcut
+    {
+        get => new(HotkeyVirtualKey, HotkeyWin, HotkeyCtrl, HotkeyAlt, HotkeyShift);
+        set => (HotkeyVirtualKey, HotkeyWin, HotkeyCtrl, HotkeyAlt, HotkeyShift) = value;
+    }
+
     // Leave the screenshot shortcut to the other computer while Deskflow is controlling it
     public bool ShareHotkeyWithDeskflow { get; set; }
 
@@ -122,8 +128,7 @@ public sealed class AppSettings
                     if (loaded.ImageFormat != "PNG" && loaded.ImageFormat != "JPEG")
                         loaded.ImageFormat = "PNG";
                     // An older custom screenshot binding can overlap the new global recording key.
-                    if (new CaptureShortcut(loaded.HotkeyVirtualKey, loaded.HotkeyWin, loaded.HotkeyCtrl,
-                        loaded.HotkeyAlt, loaded.HotkeyShift) == CaptureShortcut.Record)
+                    if (loaded.ScreenshotShortcut == CaptureShortcut.Record)
                         loaded.HotkeyVirtualKey = 0x53;
                     loaded.OverlayCorner = NormalizeCorner(loaded.OverlayCorner);
                     // Preserve existing users who saved settings before HasCompletedOnboarding existed

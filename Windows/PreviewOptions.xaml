@@ -1,0 +1,22 @@
+<UserControl x:Class="CleanSnap.Windows.PreviewOptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="#F8FAFC" Focusable="False">
+    <StackPanel>
+        <UniformGrid Columns="2" Margin="-3,-3,-3,0">
+            <RadioButton x:Name="TopLeft" Margin="3" Content="↖  Top left"/>
+            <RadioButton x:Name="TopRight" Margin="3" Content="↗  Top right"/>
+            <RadioButton x:Name="BottomLeft" Margin="3" Content="↙  Bottom left"/>
+            <RadioButton x:Name="BottomRight" Margin="3" Content="↘  Bottom right"/>
+        </UniformGrid>
+        <DockPanel Margin="0,12,0,0">
+            <TextBlock Text="Dismiss previews" VerticalAlignment="Center"/>
+            <ComboBox x:Name="Dismiss" AutomationProperties.Name="Dismiss previews" Width="158" HorizontalAlignment="Right">
+                <ComboBoxItem Content="Manually" Tag="0"/>
+                <ComboBoxItem Content="After 15 seconds" Tag="15"/>
+                <ComboBoxItem Content="After 30 seconds" Tag="30"/>
+                <ComboBoxItem Content="After 60 seconds" Tag="60"/>
+            </ComboBox>
+        </DockPanel>
+    </StackPanel>
+</UserControl>

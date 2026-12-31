@@ -196,4 +196,4 @@ Run `dotnet run --project Tests/Logic/Logic.csproj` on any .NET 8 host for short
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o .\publish\win-x64
 ```
 
-> **Note on Windows 11's built-in `Win + Shift + S`:** While CleanSnap is running, its low-level hook intercepts `Win + Shift + S` before Windows' built-in `ScreenClippingHost.exe` sees it. Enable **Start CleanSnap automatically when signing in to Windows** in Settings to keep it active across restarts.
+> **Note on Windows 11's built-in `Win + Shift + S`:** While CleanSnap is running, its low-level hook intercepts `Win + Shift + S` before Windows' built-in `ScreenClippingHost.exe` sees it. Enable **Open CleanSnap when I sign in to Windows** in Settings to keep it active across restarts.

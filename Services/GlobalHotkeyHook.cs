@@ -45,8 +45,7 @@ public sealed class GlobalHotkeyHook : IDisposable
 
     public void Configure(AppSettings settings)
     {
-        _keys.Screenshot = new CaptureShortcut(settings.HotkeyVirtualKey, settings.HotkeyWin,
-            settings.HotkeyCtrl, settings.HotkeyAlt, settings.HotkeyShift);
+        _keys.Screenshot = settings.ScreenshotShortcut;
         _shareWithDeskflow = settings.ShareHotkeyWithDeskflow;
     }
 
