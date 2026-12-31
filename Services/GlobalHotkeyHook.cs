@@ -50,7 +50,7 @@ public sealed class GlobalHotkeyHook : IDisposable
         _shareWithDeskflow = settings.ShareHotkeyWithDeskflow;
     }
 
-    internal void BeginSelection(Action cancel) => _keys.BeginSelection(cancel);
+    internal void BeginSelection(Action<SelectionKey> handle) => _keys.BeginSelection(handle);
     internal bool EndSelection() => _keys.EndSelection();
 
     public bool Install()
@@ -87,7 +87,7 @@ public sealed class GlobalHotkeyHook : IDisposable
             {
                 UpdateTrackedModifier(vk, isKeyDown, isKeyUp);
 
-                if (_keys.ConsumeHeld(vk, isKeyUp) || (isKeyDown && _keys.TryCancelSelection(vk)))
+                if (_keys.ConsumeKey(vk, isKeyUp))
                     return (IntPtr)1;
 
                 // Holding and releasing the shortcut belongs to the computer that got the press

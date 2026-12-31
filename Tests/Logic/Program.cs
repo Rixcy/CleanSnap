@@ -9,22 +9,30 @@ var keys = new CaptureKeys { Screenshot = shot };
 Check(shot.ScreenshotError == null && record.ScreenshotError != null, "reserve only the recording chord");
 Check(!keys.TryPress(record with { Alt = true }) && !keys.TryPress(record with { Win = false }),
     "leave other applications' shortcuts alone");
-Check(keys.TryPress(record) && keys.ConsumeHeld(0x35, false) && !keys.TryPress(record),
+Check(keys.TryPress(record) && keys.ConsumeKey(0x35, false) && !keys.TryPress(record),
     "holding 5 must not stop a new recording");
-Check(keys.TryPress(shot) && keys.ConsumeHeld(0x34, true), "custom screenshot key remains independent");
-Check(keys.ConsumeHeld(0x35, true) && keys.TryPress(record), "release and press again to stop");
+Check(keys.TryPress(shot) && keys.ConsumeKey(0x34, true), "custom screenshot key remains independent");
+Check(keys.ConsumeKey(0x35, true) && keys.TryPress(record), "release and press again to stop");
 
-const int escape = 0x1B;
-int cancellations = 0;
-Check(!keys.TryCancelSelection(escape), "leave Escape alone outside selection");
-keys.BeginSelection(() => cancellations++);
-Check(!keys.TryCancelSelection(0x20), "Space still switches selection mode");
-Check(keys.TryCancelSelection(escape) && cancellations == 1 && !keys.EndSelection(),
+const int escape = 0x1B, space = 0x20;
+var input = new List<SelectionKey>();
+Check(!keys.ConsumeKey(escape, false) && !keys.ConsumeKey(space, false) && !keys.ConsumeKey(space, true),
+    "leave Escape and Space alone outside selection");
+keys.BeginSelection(input.Add);
+Check(keys.ConsumeKey(space, false) && keys.ConsumeKey(space, false) && keys.ConsumeKey(space, true)
+    && input.SequenceEqual([SelectionKey.SpaceDown, SelectionKey.SpaceUp]) && keys.EndSelection(),
+    "without overlay focus, deliver Space once through the hook and keep the selection open");
+input.Clear();
+keys.BeginSelection(input.Add);
+Check(keys.ConsumeKey(space, false) && keys.ConsumeKey(escape, false) && !keys.EndSelection()
+    && input.SequenceEqual([SelectionKey.SpaceDown, SelectionKey.Escape]),
     "Escape without window focus must defeat a pending mouse-up");
-keys.BeginSelection(() => cancellations++);
-Check(keys.ConsumeHeld(escape, false) && keys.ConsumeHeld(escape, true),
-    "consume repeats and release from the cancelled selection");
-Check(keys.EndSelection() && !keys.TryCancelSelection(escape) && cancellations == 1,
+input.Clear();
+keys.BeginSelection(input.Add);
+Check(keys.ConsumeKey(escape, false) && keys.ConsumeKey(escape, true)
+    && keys.ConsumeKey(space, false) && keys.ConsumeKey(space, true) && input.Count == 0,
+    "consume repeats and releases without forwarding them to the next selection");
+Check(keys.EndSelection() && !keys.ConsumeKey(escape, false),
     "the next selection can finish and Escape then passes through");
 
 Check(MenuLabel.IsPaste("Paste", "") && MenuLabel.IsPaste("&Paste", "Ctrl+V") && MenuLabel.IsPaste("Paste Ctrl+V", "")

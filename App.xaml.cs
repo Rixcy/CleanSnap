@@ -281,10 +281,12 @@ public partial class App : System.Windows.Application
         VirtualScreenSnapshot snapshot;
         bool completed;
         bool cancelled = false;
-        _hotkeyHook.BeginSelection(() => Dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(() =>
+        bool pendingWindow = false;
+        _hotkeyHook.BeginSelection(key => Dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(() =>
         {
-            cancelled = true;
-            if (overlay is { IsVisible: true }) overlay.CancelCapture();
+            if (key == SelectionKey.Escape) cancelled = true;
+            if (overlay is { IsVisible: true }) overlay.HandleSelectionKey(key);
+            else if (overlay == null && key == SelectionKey.SpaceDown) pendingWindow = !pendingWindow;
         })));
         try
         {
@@ -292,6 +294,7 @@ public partial class App : System.Windows.Application
             if (cancelled) return (null, null);
             snapshot = ScreenCaptureService.CaptureVirtualScreen();
             overlay = new CaptureOverlayWindow(snapshot, _settings, record);
+            if (pendingWindow) overlay.Loaded += (_, _) => overlay.HandleSelectionKey(SelectionKey.SpaceDown);
             if (overlay.ShowDialog() != true) return (null, null);
         }
         finally

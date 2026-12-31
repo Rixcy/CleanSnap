@@ -100,7 +100,7 @@ public partial class CaptureOverlayWindow : Window
 
         if (NativeMethods.GetCursorPos(out var pt))
         {
-            _currentDip = PhysicalToDip(pt.X - _snapshot.VirtualLeft, pt.Y - _snapshot.VirtualTop);
+            UpdatePointer(PhysicalToDip(pt.X - _snapshot.VirtualLeft, pt.Y - _snapshot.VirtualTop));
             RequestFrame();
         }
     }
@@ -257,20 +257,10 @@ public partial class CaptureOverlayWindow : Window
 
     private void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        // Fallback for input that didn't pass through the global hook.
+        if (e.Key is Key.Escape or Key.Space)
         {
-            CancelCapture();
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == Key.Space)
-        {
-            if (!e.IsRepeat)
-            {
-                _mode.PressSpace(_isDragging);
-                if (!_isDragging) SwitchMode();
-            }
+            if (!e.IsRepeat) HandleSelectionKey(e.Key == Key.Escape ? SelectionKey.Escape : SelectionKey.SpaceDown);
             e.Handled = true;
             return;
         }
@@ -313,9 +303,22 @@ public partial class CaptureOverlayWindow : Window
 
     private void Window_KeyUp(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.Space)
+        if (e.Key == Key.Space) HandleSelectionKey(SelectionKey.SpaceUp);
+    }
+
+    internal void HandleSelectionKey(SelectionKey key)
+    {
+        if (key == SelectionKey.Escape)
         {
-            if (!_mode.Moving) return;
+            CancelCapture();
+        }
+        else if (key == SelectionKey.SpaceDown)
+        {
+            _mode.PressSpace(_isDragging);
+            if (!_isDragging) SwitchMode();
+        }
+        else if (_mode.Moving)
+        {
             _mode.ReleaseSpace();
             if (_mode.PickingWindow)
             {
@@ -594,7 +597,7 @@ public partial class CaptureOverlayWindow : Window
         DialogResult = true;
     }
 
-    internal void CancelCapture()
+    private void CancelCapture()
     {
         _isDragging = false;
         _pressedWindow = 0;
